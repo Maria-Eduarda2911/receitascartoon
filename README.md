@@ -19,7 +19,7 @@ Projeto da disciplina **Tópicos Especiais em Sistemas Operacionais (Linux e Doc
 | Cachorro-quente Krusty | Os Simpsons | T28 "Fatzcarraldo" |
 | Donut Rosa do Homer | Os Simpsons | T7E6 "Treehouse of Horror VI" |
 | Ramen Ichiraku Caseiro | Naruto | Ep. 1 "Enter: Naruto Uzumaki!" |
-| Panqueca de Bacon do Finn e Jake | Hora de Aventura | T4E16 "Burning Low"
+| Panqueca de Bacon do Finn e Jake | Hora de Aventura | T4E16 "Burning Low" |
 
 ## Funcionalidades
 
@@ -27,11 +27,14 @@ Projeto da disciplina **Tópicos Especiais em Sistemas Operacionais (Linux e Doc
 - Página da receita com a cena do episódio, ingredientes (com opção de marcar o que já separou) e passo a passo
 - Curtir, editar, remover e cadastrar receitas
 - API JSON em `/api/receitas`
-- Rodapé dinâmico mostrando o pod que atendeu à requisição (útil para observar o balanceamento de carga)[cite: 2, 16, 19, 20, 21, 22]
+- Endpoint de verificação de saúde em `/health`
+- Rodapé dinâmico mostrando o pod que atendeu à requisição (útil para observar o balanceamento de carga)
 
 ## Como rodar o projeto (Kubernetes)
 
-A execução oficial do projeto ocorre exclusivamente no cluster Kubernetes com banco **PostgreSQL**, persistência via **PVC**, credenciais via **Secret**, configurações via **ConfigMap**, balanceamento via **Service**, **Ingress** e escalonamento automático via **HPA**.
+A execução do projeto ocorre no cluster Kubernetes com banco **PostgreSQL**, persistência via **PVC**, credenciais via **Secret**, configurações via **ConfigMap**, balanceamento via **Service**, **Ingress** e escalonamento automático via **HPA**.
+
+A inicialização do banco (`garantir_banco_em_background`) roda de forma assíncrona em background para não bloquear a subida dos workers do Gunicorn, e o deployment conta com `requests.cpu: "200m"` e *probes* em `/health` para estabilidade em ambientes com driver Podman.
 
 ### Passo a passo
 
@@ -39,27 +42,73 @@ A execução oficial do projeto ocorre exclusivamente no cluster Kubernetes com 
    ```bash
    git clone <url-do-repositorio>
    cd receitascartoon
-Inicie o cluster do Minikube:Bashminikube start --driver=docker
-Aponte o terminal para o daemon de containers do Minikube e construa a imagem a partir da raiz do projeto:Basheval $(minikube docker-env)
-docker build -f app/Dockerfile -t receitas-toon:1.0 .
-Aplique os manifestos do Kubernetes na ordem das dependências:Bashkubectl apply -f k8s/postgres-pvc.yaml
-kubectl apply -f k8s/secret.yaml
-kubectl apply -f k8s/postgres.yaml
-kubectl apply -f k8s/app.yaml
-kubectl apply -f k8s/hpa.yaml
-kubectl apply -f k8s/ingress.yaml
-(Ou kubectl apply -f k8s/ após confirmar que os recursos base existem.)[cite: 2, 10, 11, 12, 13]Acompanhe os pods até ficarem com status Running e READY:Bashkubectl get pods -w
-Acesse a aplicação via Service (NodePort) ou Ingress:Bashminikube service receitas-web --url
-Caso utilize o Ingress (receitas.local), habilite o addon ingress no Minikube (minikube addons enable ingress) e aponte receitas.local para o IP do cluster.   Imagens das cenasO site não traz imagens prontas: cada receita usa um print do episódio que
-você salva em app/static/images/cenas/. O nome do arquivo é o título da
-receita sem acentos, em minúsculas e com hífens[cite: 2]:ReceitaArquivoO que capturarHambúrguer de Sirihamburguer-de-siri.jpgBob Esponja na chapa do Siri Cascudo (T1E1 "Help Wanted").Cachorro-quente Krustycachorro-quente-krusty.jpgHomer comendo chili dogs na carrocinha do Deuce (T28 "Fatzcarraldo").Donut Rosa do Homerdonut-rosa-do-homer.jpgHomer com a rosquinha da Lard Lad (T7E6 "Treehouse of Horror VI").Ramen Ichiraku Caseiroramen-ichiraku-caseiro.jpgNaruto e Iruka no Ichiraku (episódio 1).Panqueca de Bacon do Finn e Jakepanqueca-de-bacon-do-finn-e-jake.jpgJake fazendo as panquecas (T4E16 "Burning Low").[cite: 2]Formatos aceitos: .jpg, .jpeg, .png ou .webp. Proporção ideal 16:10 (ex.: 1280x800).O site procura o arquivo a cada acesso (sem necessidade de reiniciar os pods).Sem arquivo de imagem, o card exibe um fundo colorido com o emoji do desenho correspondente.Receitas cadastradas pelo próprio site seguem automaticamente a mesma regra.Informações dos episódios e créditos ficam centralizados em app/seed_data.py.   ArquiteturaPlaintextCliente (Service NodePort / Ingress) -> Pods receitas-web (Flask + Gunicorn) -> Service postgres -> Pod postgres + PVC
-```[cite: 2, 10, 11, 12, 13, 16]
+   ```
+
+2. Inicie o cluster do Minikube com driver Podman:
+   ```bash
+   minikube start --driver=podman
+   ```
+
+3. Construa a imagem a partir da raiz do projeto, salve em `.tar` e carregue no Minikube:
+   ```bash
+   podman build -f app/Dockerfile -t receitas-toon:1.0 .
+   podman save -o receitas-toon.tar localhost/receitas-toon:1.0
+   minikube image load receitas-toon.tar
+   rm receitas-toon.tar
+   ```
+
+4. Aplique os manifestos do Kubernetes na ordem das dependências:
+   ```bash
+   kubectl apply -f k8s/postgres-pvc.yaml
+   kubectl apply -f k8s/secret.yaml
+   kubectl apply -f k8s/postgres.yaml
+   kubectl apply -f k8s/app.yaml
+   kubectl apply -f k8s/hpa.yaml
+   kubectl apply -f k8s/ingress.yaml
+   ```
+
+5. Acompanhe os pods até ficarem com status `Running` e `1/1` em `READY`:
+   ```bash
+   kubectl get pods -w
+   ```
+
+6. Acesse a aplicação localmente via `port-forward` (ou pelo *Service* / *Ingress*):
+   ```bash
+   kubectl port-forward svc/receitas-web 8080:80
+   ```
+   Abra `http://127.0.0.1:8080` no navegador. Caso utilize o Ingress (`receitas.local`), habilite o addon `ingress` no Minikube (`minikube addons enable ingress`) e aponte `receitas.local` para o IP do cluster.
+
+### Imagens das cenas
+
+O site não traz imagens prontas: cada receita usa um print do episódio que
+você salva em `app/static/images/cenas/`. O nome do arquivo é o título da
+receita sem acentos, em minúsculas e com hífens:
+
+| Receita | Arquivo | O que capturar |
+|---|---|---|
+| Hambúrguer de Siri | `hamburguer-de-siri.jpg` | Bob Esponja na chapa do Siri Cascudo (T1E1 "Help Wanted") |
+| Cachorro-quente Krusty | `cachorro-quente-krusty.jpg` | Homer comendo chili dogs na carrocinha do Deuce (T28 "Fatzcarraldo") |
+| Donut Rosa do Homer | `donut-rosa-do-homer.jpg` | Homer com a rosquinha da Lard Lad (T7E6 "Treehouse of Horror VI") |
+| Ramen Ichiraku Caseiro | `ramen-ichiraku-caseiro.jpg` | Naruto e Iruka no Ichiraku (episódio 1) |
+| Panqueca de Bacon do Finn e Jake | `panqueca-de-bacon-do-finn-e-jake.jpg` | Jake fazendo as panquecas (T4E16 "Burning Low") |
+
+- Formatos aceitos: `.jpg`, `.jpeg`, `.png` ou `.webp`. Proporção ideal 16:10 (ex.: `1280x800`).
+- O site procura o arquivo a cada acesso (sem necessidade de reiniciar os pods).
+- Sem arquivo de imagem, o card exibe um fundo colorido com o emoji do desenho correspondente.
+- Receitas cadastradas pelo próprio site seguem automaticamente a mesma regra.
+- Informações dos episódios e créditos ficam centralizados em `app/seed_data.py`.
+
+### Arquitetura
+
+```text
+Cliente (port-forward / Service NodePort / Ingress) -> Pods receitas-web (Flask + Gunicorn) -> Service postgres -> Pod postgres + PVC
+```
 
 ## Estrutura do Repositório
 
 ```text
 app/
-  app.py                 Rotas Flask, conexão PostgreSQL e healthcheck
+  app.py                 Rotas Flask, conexão PostgreSQL, inicialização em background e healthcheck
   Dockerfile             Build da imagem da aplicação com usuário não-root (UID 1001)
   seed_data.py           Dados iniciais de desenhos, receitas e cenas
   templates/             Páginas HTML estilizadas com Jinja2
@@ -73,17 +122,17 @@ k8s/
   secret.yaml            Secret com credenciais de acesso ao banco
 requirements.txt         Dependências Python do projeto
 tests/                   Testes automatizados com pytest
-```[cite: 2, 10, 11, 12, 13, 14, 15, 16, 17]
+```
 
 ## Recursos do Kubernetes Utilizados
 
-- **Deployment:** Réplicas redundantes do front-end web (`receitas-web`) e instância do banco (`postgres`)[cite: 2, 10, 11].
-- **Service:** Balanceamento de carga entre os pods da aplicação e descoberta interna do banco[cite: 2, 10, 11].
-- **ConfigMap & Secret:** Gestão isolada de parâmetros (`DB_HOST`, `DB_NAME`) e credenciais (`DB_USER`, `DB_PASSWORD`)[cite: 2, 10].
-- **PersistentVolumeClaim (PVC):** Persistência dos dados do PostgreSQL[cite: 2, 11, 12].
-- **HorizontalPodAutoscaler (HPA):** Escalonamento automático das réplicas da aplicação conforme uso de CPU[cite: 2, 13].
-- **Probes de saúde:** Verificações de *readiness* e *liveness* em `/health`[cite: 2, 10, 16].
-- **SecurityContext & Resource Limits:** Execução como usuário não-root (`1001`), drop de capabilities e limites de CPU/memória[cite: 2, 10, 14].
+- **Deployment:** Réplicas redundantes do front-end web (`receitas-web`) e instância do banco (`postgres`)
+- **Service:** Balanceamento de carga entre os pods da aplicação e descoberta interna do banco
+- **ConfigMap & Secret:** Gestão isolada de parâmetros (`DB_HOST`, `DB_NAME`) e credenciais (`DB_USER`, `DB_PASSWORD`)
+- **PersistentVolumeClaim (PVC):** Persistência dos dados do PostgreSQL
+- **HorizontalPodAutoscaler (HPA):** Escalonamento automático das réplicas da aplicação conforme uso de CPU
+- **Probes de saúde:** Verificações de *readiness* e *liveness* em `/health`
+- **SecurityContext & Resource Limits:** Execução como usuário não-root (`1001`), drop de capabilities e limites de CPU/memória
 
 ## Testes Automatizados
 
@@ -94,7 +143,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt pytest
 USE_SQLITE=1 python -m pytest tests
-```[cite: 2, 9]
+```
 
 ## Demonstração no Kubernetes
 
@@ -115,7 +164,7 @@ kubectl get pods -w
 
 # 5. Atualização gradual (Rolling Update)
 kubectl rollout restart deployment/receitas-web
-```[cite: 2, 10, 11, 13]
+```
 
 ## Créditos
 
@@ -125,4 +174,4 @@ pertencem aos seus respectivos detentores de direitos autorais:
 - Bob Esponja (Nickelodeon/Paramount)
 - Os Simpsons (20th Television/Disney)
 - Naruto (Masashi Kishimoto / Shueisha, TV Tokyo, Pierrot)
-- Hora de Aventura (Cartoon Network / Warner Bros. Discovery)[cite: 2]
+- Hora de Aventura (Cartoon Network / Warner Bros. Discovery)
