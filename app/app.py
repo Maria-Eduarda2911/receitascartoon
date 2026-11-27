@@ -3,8 +3,8 @@ import re
 import time
 import socket
 import sqlite3
+import threading
 import unicodedata
-from urllib.parse import quote
 
 try:
     import psycopg2
@@ -20,6 +20,9 @@ from seed_data import DESENHOS, RECEITAS, CENAS
 
 app = Flask(__name__)
 
+_DB_INIT_LOCK = threading.Lock()
+_DB_INITIALIZED = False
+
 
 @app.route('/static')
 @app.route('/static/')
@@ -33,20 +36,7 @@ SQLITE_DB = os.path.join(os.path.dirname(__file__), "receitas.db")
 def db_backend():
     if os.getenv("USE_SQLITE") == "1":
         return "sqlite"
-    if psycopg2 is None:
-        return "sqlite"
-    try:
-        con = psycopg2.connect(
-            host=os.getenv("DB_HOST", "postgres"),
-            dbname=os.getenv("DB_NAME", "receitas"),
-            user=os.getenv("DB_USER", "receitas"),
-            password=os.getenv("DB_PASSWORD", "receitas123"),
-            connect_timeout=3,
-        )
-        con.close()
-        return "postgres"
-    except Exception:
-        return "sqlite"
+    return "postgres"
 
 
 DB_BACKEND = db_backend()
@@ -178,10 +168,13 @@ def com_cena(r):
 
 
 def conectar():
-    if DB_BACKEND == "sqlite" or psycopg2 is None:
+    if DB_BACKEND == "sqlite":
         con = sqlite3.connect(SQLITE_DB)
         con.row_factory = sqlite3.Row
         return con
+
+    if psycopg2 is None:
+        raise RuntimeError("psycopg2 não está instalado para conectar ao PostgreSQL.")
 
     return psycopg2.connect(
         host=os.getenv("DB_HOST", "postgres"),
@@ -257,6 +250,7 @@ def obter_ou_criar_desenho(desenho_id=None, nome=None, emoji=None, cor=None):
 def iniciar_banco():
     """Cria tabelas e carrega o catálogo apenas quando o banco está vazio.
     Isso evita que receitas removidas voltem ao reiniciar o app."""
+    global _DB_INITIALIZED
     for _ in range(40):
         try:
             con = conectar()
@@ -313,6 +307,7 @@ def iniciar_banco():
                     total_desenhos = cur.execute("SELECT COUNT(*) FROM desenhos").fetchone()[0]
                     total_receitas = cur.execute("SELECT COUNT(*) FROM receitas").fetchone()[0]
                     if total_desenhos > 0 or total_receitas > 0:
+                        _DB_INITIALIZED = True
                         return
 
                     if DB_BACKEND == "sqlite":
@@ -337,9 +332,27 @@ def iniciar_banco():
                                 "ON CONFLICT (titulo) DO NOTHING", r)
             finally:
                 con.close()
+            _DB_INITIALIZED = True
             return
         except Exception:
             time.sleep(2)
+
+
+def garantir_banco_em_background():
+    """Executa iniciar_banco() sem bloquear a subida dos workers do Gunicorn."""
+    if _DB_INITIALIZED:
+        return
+
+    def _runner():
+        with _DB_INIT_LOCK:
+            if _DB_INITIALIZED:
+                return
+            try:
+                iniciar_banco()
+            except Exception as exc:
+                app.logger.warning("Falha ao inicializar o banco em background: %s", exc)
+
+    threading.Thread(target=_runner, daemon=True).start()
 
 
 @app.context_processor
@@ -543,6 +556,7 @@ def api_receitas():
 
 @app.route("/health")
 def health():
+    garantir_banco_em_background()
     try:
         con = conectar()
         con.close()
@@ -551,4 +565,4 @@ def health():
         return f"database error: {str(e)}", 500
 
 
-iniciar_banco()
+garantir_banco_em_background()

@@ -1,23 +1,19 @@
 FROM python:3.12-slim
 
-# Utilizador sem privilégios (boa prática de segurança)
-RUN useradd -r -u 1001 appuser
+# Usuário sem privilégios com UID padronizado em 1001
+RUN useradd -r -u 1001 -m appuser
 
 WORKDIR /app
 
 # Copia e instala as dependências a partir da raiz do contexto
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt && \
-    pip install --no-cache-dir pytest
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Copia o código da aplicação de app/ e os testes da raiz
+# Copia o código da aplicação e garante posse ao usuário 1001
 COPY app/app.py app/seed_data.py ./
 COPY app/templates/ templates/
 COPY app/static/ static/
-COPY tests/ tests/
-
-# Executa os testes automatizados durante o build da imagem
-RUN export USE_SQLITE=1 && python -m pytest tests/
+RUN chown -R 1001:1001 /app
 
 USER 1001
 EXPOSE 5000
