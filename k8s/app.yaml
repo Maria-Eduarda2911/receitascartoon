@@ -22,7 +22,7 @@ spec:
     spec:
       containers:
       - name: web
-        image: localhost/receitas-toon:1.0
+        image: localhost/receitas-toon:1.1
         imagePullPolicy: Never
         securityContext:
           allowPrivilegeEscalation: false
