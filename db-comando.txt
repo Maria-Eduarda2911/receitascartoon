@@ -1,0 +1,11 @@
+# Mostrar o banco usado pela aplicação web (PostgreSQL no Kubernetes)
+kubectl exec -it deployment/postgres -- psql -U receitas -d receitas \
+  -P pager=off \
+  -P border=2 \
+  -P expanded=auto \
+  -P columns=100 \
+  -c '\dt' \
+  -c '\echo === Desenhos ===' \
+  -c 'SELECT * FROM desenhos;' \
+  -c '\echo === Receitas ===' \
+  -c 'SELECT * FROM receitas;'

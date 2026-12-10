@@ -1,4 +1,4 @@
-# Receitas Toon
+# Receitas Toon :)
 
 Catálogo de receitas de pratos que aparecem em desenhos animados. Cada receita
 mostra a **cena do episódio** em que o prato aparece, com ingredientes e modo de
