@@ -1,8 +1,8 @@
 /* Receitas Toon
    Direção visual: quadro de TV de desenho animado.
-   - Contorno de tinta grosso e sombra "dura" em tudo que é clicável ou emoldurado.
-   - Cada desenho tem a sua cor (vem do banco, variável --c).
-   - Cena do episódio dentro de uma moldura, com legenda de emissora.
+- Contorno de tinta grosso e sombra "dura" em tudo que é clicável ou emoldurado.
+- Cada desenho tem a sua cor (vem do banco, variável --c).
+- Cena do episódio dentro de uma moldura, com legenda de emissora.
    Sem fontes externas: funciona offline (Docker/Kubernetes). */
 
 :root {
@@ -114,7 +114,6 @@ a {
   letter-spacing: 0.01em;
   color: #fff;
   text-decoration: none;
-  transform: rotate(-1.5deg);
   text-shadow:
     -2px -2px 0 var(--ink), 0 -2px 0 var(--ink), 2px -2px 0 var(--ink),
     -2px 0 0 var(--ink), 2px 0 0 var(--ink),
@@ -142,7 +141,8 @@ a {
   border-color: var(--ink);
   background: rgba(255, 255, 255, 0.6);
 }
-.nav .nav-acao {
+.nav .nav-acao,
+.nav .nav-acao[aria-current="page"] {
   background: var(--ink);
   border-color: var(--ink);
   color: #fff;
@@ -419,6 +419,7 @@ textarea {
   margin: 0;
   color: var(--muted);
   display: -webkit-box;
+  line-clamp: 3;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -672,4 +673,31 @@ textarea {
   * {
     transition: none !important;
   }
+}
+
+html { scroll-behavior: smooth; }
+
+.linha-add { display: flex; gap: 10px; align-items: stretch; }
+.linha-add input { flex: 1; }
+.linha-add .btn { white-space: nowrap; }
+
+.linha-cor {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+.linha-cor input[type="color"] {
+  flex: none;
+  width: 52px;
+  height: auto;
+  padding: 4px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+.linha-cor input[type="text"] {
+  flex: 1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-transform: uppercase;
 }

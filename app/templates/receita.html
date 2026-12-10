@@ -9,8 +9,8 @@
     <div>
       {{ tela(r, true) }}
       {% if r.cena %}
-      <p class="legenda">{{ r.cena.cena }}
-        {% if r.imagem %}<small>Imagem: {{ r.cena.credito }}. Uso ilustrativo, sem fins comerciais.</small>{% endif %}
+      <p class="legenda">{{ r.cena.cena or "" }}
+        {% if r.imagem and r.cena.credito %}<small>Imagem: {{ r.cena.credito }}. Uso ilustrativo, sem fins comerciais.</small>{% endif %}
       </p>
       {% endif %}
     </div>

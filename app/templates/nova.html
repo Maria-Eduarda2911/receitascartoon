@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block titulo %}Nova receita | Receitas Toon{% endblock %}
+{% block titulo %}{{ 'Editar receita' if editando else 'Nova receita' }} | Receitas Toon{% endblock %}
 {% block conteudo %}
 <section class="intro">
-  <h1>Nova receita</h1>
+  <h1>{{ 'Editar receita' if editando else 'Nova receita' }}</h1>
   <p>Cadastre um prato que aparece em um desenho. Ele entra no catálogo assim que você salvar.</p>
 </section>
 
@@ -15,14 +15,15 @@
     </div>
     <div>
       <label for="desenho_id">Desenho animado</label>
-      <select id="desenho_id" name="desenho_id">
-        {% for x in desenhos %}<option value="{{ x.id }}"{% if receita and receita.desenho_id == x.id %} selected{% endif %}>{{ x.emoji }} {{ x.nome }}</option>{% endfor %}
+      <select id="desenho_id" name="desenho_id" required>
+        <option value="" disabled{% if not receita %} selected{% endif %}>Selecione o desenho</option>
+        {% for x in desenhos %}<option value="{{ x.id }}" data-cor="{{ x.cor }}"{% if receita and receita.desenho_id == x.id %} selected{% endif %}>{{ x.nome }}</option>{% endfor %}
       </select>
     </div>
     <div>
       <label for="dificuldade">Dificuldade</label>
       <select id="dificuldade" name="dificuldade">
-        {% for nivel in ['Fácil', 'Média', 'Difícil'] %}
+        {% for nivel in ['Fácil', 'Médio', 'Difícil'] %}
         <option value="{{ nivel }}"{% if receita and receita.dificuldade == nivel %} selected{% endif %}>{{ nivel }}</option>
         {% endfor %}
       </select>
@@ -40,28 +41,28 @@
       <input id="porcoes" type="number" name="porcoes" value="{{ receita.porcoes if receita else 2 }}" min="1" required>
     </div>
     <div class="cheio">
-      <label for="novo_desenho">Adicionar nova categoria de desenho</label>
-      <input id="novo_desenho" type="text" name="novo_desenho" placeholder="Ex.: Dragon Ball">
-    </div>
-    <div>
-      <label for="novo_emoji">Emoji da categoria</label>
-      <input id="novo_emoji" type="text" name="novo_emoji" maxlength="2" placeholder="🐉">
-    </div>
-    <div>
-      <label for="nova_cor">Cor da categoria</label>
-      <input id="nova_cor" type="color" name="nova_cor" value="#7c3aed">
+      <label for="episodio">Episódio em que o prato aparece</label>
+      <input id="episodio" type="text" name="episodio" value="{{ receita.episodio if receita and receita.episodio else '' }}" placeholder="Ex.: T1E1 “Help Wanted”">
     </div>
     <div class="cheio">
-      <label for="imagem">Imagem da receita</label>
-      <input id="imagem" type="text" name="imagem" value="{{ receita.imagem if receita and receita.imagem else '' }}" list="imagens-disponiveis" placeholder="/static/images/hamburguer-siri.png">
-      <datalist id="imagens-disponiveis">
-        {% for img in imagens_disponiveis %}<option value="{{ img }}">{% endfor %}
-      </datalist>
-      <small class="dica">Use uma imagem já salva em /static/images ou envie uma nova abaixo.</small>
+      <label for="novo_desenho">Adicionar nova categoria de desenho</label>
+      <div class="linha-add">
+        <input id="novo_desenho" type="text" name="novo_desenho" placeholder="Ex.: Dragon Ball">
+        <button class="btn btn-sec" type="button" id="btn-add-desenho">Adicionar</button>
+      </div>
+      <small class="dica" id="msg-desenho" role="status"></small>
+    </div>
+    <div>
+      <label for="nova_cor_hex">Cor da categoria</label>
+      <div class="linha-cor">
+        <input id="nova_cor" type="color" value="{{ receita.cor if receita and receita.cor else '#7c3aed' }}" aria-label="Seletor visual de cor">
+        <input id="nova_cor_hex" type="text" name="nova_cor" value="{{ receita.cor if receita and receita.cor else '#7c3aed' }}" maxlength="7" pattern="^#[0-9A-Fa-f]{6}$" placeholder="#E63946">
+      </div>
     </div>
     <div class="cheio">
       <label for="arquivo_imagem">Enviar nova imagem</label>
-      <input id="arquivo_imagem" type="file" name="arquivo_imagem" accept=".jpg,.jpeg,.png,.webp,.svg,.gif,image/*">
+      <input id="arquivo_imagem" type="file" name="arquivo_imagem" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+      <small class="dica">Envie uma imagem em JPG, PNG ou WebP.{% if receita and receita.imagem %} Se não enviar outra, a imagem atual é mantida.{% endif %}</small>
     </div>
     <div class="cheio">
       <label for="ingredientes">Ingredientes <span class="dica">um por linha</span></label>
@@ -77,4 +78,63 @@
     <a class="btn btn-sec" href="{% if editando %}/receita/{{ receita.id }}{% else %}/{% endif %}">Cancelar</a>
   </div>
 </form>
+
+<script>
+(function () {
+  var select = document.getElementById('desenho_id');
+  var nome = document.getElementById('novo_desenho');
+  var corPicker = document.getElementById('nova_cor');
+  var corHex = document.getElementById('nova_cor_hex');
+  var msg = document.getElementById('msg-desenho');
+
+  corPicker.addEventListener('input', function () {
+    corHex.value = corPicker.value.toUpperCase();
+  });
+
+  corHex.addEventListener('input', function () {
+    var val = corHex.value.trim();
+    if (val && val.charAt(0) !== '#') {
+      val = '#' + val;
+      corHex.value = val;
+    }
+    if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+      corPicker.value = val;
+    }
+  });
+
+  select.addEventListener('change', function () {
+    var opt = select.options[select.selectedIndex];
+    if (opt && opt.dataset.cor) {
+      corPicker.value = opt.dataset.cor;
+      corHex.value = opt.dataset.cor.toUpperCase();
+    }
+  });
+
+  document.getElementById('btn-add-desenho').addEventListener('click', function () {
+    var n = nome.value.trim();
+    if (!n) { msg.textContent = 'Digite o nome do desenho antes de adicionar.'; nome.focus(); return; }
+    var corFinal = /^#[0-9A-Fa-f]{6}$/.test(corHex.value.trim()) ? corHex.value.trim() : corPicker.value;
+    fetch('/api/desenhos', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({nome: n, cor: corFinal})
+    }).then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+      .then(function (res) {
+        if (!res.ok) { msg.textContent = res.d.erro || 'Não foi possível adicionar.'; return; }
+        var opt = Array.prototype.find.call(select.options, function (o) { return o.value === String(res.d.id); });
+        if (!opt) {
+          opt = document.createElement('option');
+          opt.value = res.d.id;
+          opt.textContent = res.d.nome;
+          select.appendChild(opt);
+        }
+        opt.dataset.cor = res.d.cor;
+        select.value = String(res.d.id);
+        nome.value = '';
+        msg.textContent = '“' + res.d.nome + '” adicionado e selecionado.';
+      })
+      .catch(function () { msg.textContent = 'Erro de conexão. Tente de novo.'; });
+  });
+})();
+</script>
 {% endblock %}

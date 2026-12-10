@@ -13,7 +13,7 @@
   <div class="topo-in">
     <a class="logo" href="/">Receitas Toon</a>
     <nav class="nav" aria-label="Principal">
-      <a href="/"{% if request.path == '/' %} aria-current="page"{% endif %}>Catálogo</a>
+      <a href="/#catalogo"{% if request.path == '/' %} aria-current="page"{% endif %}>Catálogo</a>
       <a class="nav-acao" href="/nova"{% if request.path == '/nova' %} aria-current="page"{% endif %}>Nova receita</a>
     </nav>
   </div>

@@ -22,7 +22,7 @@
 
 {% set n = receitas|length %}
 {% if receitas %}
-<p class="resumo">{{ n }} {{ 'receita' if n == 1 else 'receitas' }}{% if q %} para “{{ q }}”{% endif %}</p>
+<p class="resumo" id="catalogo">{{ n }} {{ 'receita' if n == 1 else 'receitas' }}{% if q %} para “{{ q }}”{% endif %}</p>
 <ul class="grade">
   {% for r in receitas %}
   <li>
@@ -38,7 +38,7 @@
   {% endfor %}
 </ul>
 {% else %}
-<div class="vazio">
+<div class="vazio" id="catalogo">
   <p><b>Nenhuma receita encontrada{% if q %} para “{{ q }}”{% endif %}.</b></p>
   <p>Tente outro nome ou veja todas as receitas.</p>
   <a class="btn" href="/">Ver todas as receitas</a>

@@ -163,7 +163,11 @@ def imagem_receita(titulo, imagem=None):
 def com_cena(r):
     """Anexa à receita a imagem da cena (ou None) e os dados do episódio."""
     r["imagem"] = r.get("imagem") or imagem_receita(r["titulo"])
-    r["cena"] = CENAS_POR_SLUG.get(slugify(r["titulo"]))
+    cena = dict(CENAS_POR_SLUG.get(slugify(r["titulo"])) or {})
+    episodio = (r.get("episodio") or "").strip()
+    if episodio:  # o episódio digitado no formulário vence o do seed_data
+        cena["episodio"] = episodio
+    r["cena"] = cena if cena.get("episodio") else None
     return r
 
 
@@ -215,34 +219,34 @@ def consulta(sql, params=None, buscar=False):
 
 
 def obter_ou_criar_desenho(desenho_id=None, nome=None, emoji=None, cor=None):
-    """Retorna o id do desenho selecionado ou cria um novo se houver nome."""
+    """Retorna o id do desenho selecionado ou cria/atualiza um novo se houver nome."""
     nome = (nome or "").strip()
+    cor_limpa = (cor or "").strip()
     if nome:
-        existente = consulta("SELECT id FROM desenhos WHERE nome = %s", (nome,), buscar=True)
+        existente = consulta("SELECT id FROM desenhos WHERE LOWER(nome) = LOWER(%s)", (nome,), buscar=True)
         if existente:
-            return existente[0]["id"]
-        default_emoji = (emoji or "🎨").strip() or "🎨"
-        default_cor = (cor or "#7c3aed").strip() or "#7c3aed"
-        if DB_BACKEND == "sqlite":
-            consulta(
-                "INSERT INTO desenhos (nome, emoji, cor) VALUES (?, ?, ?)",
-                (nome, default_emoji, default_cor),
-                buscar=False,
-            )
-        else:
-            consulta(
-                "INSERT INTO desenhos (nome, emoji, cor) VALUES (%s, %s, %s)",
-                (nome, default_emoji, default_cor),
-                buscar=False,
-            )
-        existente = consulta("SELECT id FROM desenhos WHERE nome = %s", (nome,), buscar=True)
+            did = existente[0]["id"]
+            if cor_limpa:
+                consulta("UPDATE desenhos SET cor = %s WHERE id = %s", (cor_limpa, did), buscar=False)
+            return did
+        default_emoji = ""
+        default_cor = cor_limpa or "#7c3aed"
+        consulta(
+            "INSERT INTO desenhos (nome, emoji, cor) VALUES (%s, %s, %s)",
+            (nome, default_emoji, default_cor),
+            buscar=False,
+        )
+        existente = consulta("SELECT id FROM desenhos WHERE LOWER(nome) = LOWER(%s)", (nome,), buscar=True)
         if existente:
             return existente[0]["id"]
 
     if desenho_id is None or str(desenho_id).strip() == "":
         return None
     try:
-        return int(desenho_id)
+        did = int(desenho_id)
+        if cor_limpa:
+            consulta("UPDATE desenhos SET cor = %s WHERE id = %s", (cor_limpa, did), buscar=False)
+        return did
     except (TypeError, ValueError):
         return None
 
@@ -262,7 +266,7 @@ def iniciar_banco():
                         cur.execute("""CREATE TABLE IF NOT EXISTS desenhos (
                                         id SERIAL PRIMARY KEY,
                                         nome TEXT UNIQUE NOT NULL,
-                                        emoji TEXT NOT NULL,
+                                        emoji TEXT NOT NULL DEFAULT '',
                                         cor TEXT NOT NULL)""")
                         cur.execute("""CREATE TABLE IF NOT EXISTS receitas (
                                         id SERIAL PRIMARY KEY,
@@ -275,12 +279,13 @@ def iniciar_banco():
                                         ingredientes TEXT NOT NULL,
                                         preparo TEXT NOT NULL,
                                         imagem TEXT,
+                                        episodio TEXT,
                                         curtidas INT NOT NULL DEFAULT 0)""")
                     else:
                         cur.execute("""CREATE TABLE IF NOT EXISTS desenhos (
                                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                                         nome TEXT UNIQUE NOT NULL,
-                                        emoji TEXT NOT NULL,
+                                        emoji TEXT NOT NULL DEFAULT '',
                                         cor TEXT NOT NULL)""")
                         cur.execute("""CREATE TABLE IF NOT EXISTS receitas (
                                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -293,16 +298,26 @@ def iniciar_banco():
                                         ingredientes TEXT NOT NULL,
                                         preparo TEXT NOT NULL,
                                         imagem TEXT,
+                                        episodio TEXT,
                                         curtidas INTEGER NOT NULL DEFAULT 0,
                                         FOREIGN KEY(desenho_id) REFERENCES desenhos(id))""")
 
                     if DB_BACKEND == "postgres":
                         cur.execute("ALTER TABLE receitas ADD COLUMN IF NOT EXISTS imagem TEXT")
+                        cur.execute("ALTER TABLE receitas ADD COLUMN IF NOT EXISTS episodio TEXT")
                     else:
-                        try:
-                            cur.execute("ALTER TABLE receitas ADD COLUMN imagem TEXT")
-                        except sqlite3.OperationalError:
-                            pass
+                        for coluna in ("imagem", "episodio"):
+                            try:
+                                cur.execute("ALTER TABLE receitas ADD COLUMN %s TEXT" % coluna)
+                            except sqlite3.OperationalError:
+                                pass
+
+                    # Migração: "Média" virou "Médio" nas receitas já salvas e limpa emojis das categorias
+                    if DB_BACKEND == "postgres":
+                        cur.execute("UPDATE receitas SET dificuldade = %s WHERE dificuldade = %s", ("Médio", "Média"))
+                    else:
+                        cur.execute("UPDATE receitas SET dificuldade = ? WHERE dificuldade = ?", ("Médio", "Média"))
+                    cur.execute("UPDATE desenhos SET emoji = '' WHERE emoji <> ''")
 
                     cur.execute("SELECT COUNT(*) FROM desenhos")
                     total_desenhos = cur.fetchone()[0]
@@ -313,9 +328,9 @@ def iniciar_banco():
                         return
 
                     if DB_BACKEND == "sqlite":
-                        for nome, emoji, cor in DESENHOS:
+                        for nome, _emoji, cor in DESENHOS:
                             cur.execute("INSERT OR IGNORE INTO desenhos (nome, emoji, cor) VALUES (?, ?, ?)",
-                                        (nome, emoji, cor))
+                                        (nome, "", cor))
                         for r in RECEITAS:
                             cur.execute(
                                 "INSERT OR IGNORE INTO receitas (desenho_id, titulo, descricao, tempo_min, "
@@ -323,9 +338,9 @@ def iniciar_banco():
                                 "VALUES ((SELECT id FROM desenhos WHERE nome = ?), ?, ?, ?, ?, ?, ?, ?)",
                                 (r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]))
                     else:
-                        for nome, emoji, cor in DESENHOS:
+                        for nome, _emoji, cor in DESENHOS:
                             cur.execute("INSERT INTO desenhos (nome, emoji, cor) VALUES (%s,%s,%s) "
-                                        "ON CONFLICT (nome) DO NOTHING", (nome, emoji, cor))
+                                        "ON CONFLICT (nome) DO NOTHING", (nome, "", cor))
                         for r in RECEITAS:
                             cur.execute(
                                 "INSERT INTO receitas (desenho_id, titulo, descricao, tempo_min, "
@@ -440,7 +455,7 @@ def nova():
         desenho_id = obter_ou_criar_desenho(
             f.get("desenho_id"),
             f.get("novo_desenho"),
-            f.get("novo_emoji"),
+            "",
             f.get("nova_cor"),
         )
         if desenho_id is None:
@@ -459,22 +474,36 @@ def nova():
         if DB_BACKEND == "sqlite":
             consulta(
                 "INSERT INTO receitas (desenho_id, titulo, descricao, tempo_min, porcoes, "
-                "dificuldade, ingredientes, preparo, imagem) VALUES (?,?,?,?,?,?,?,?,?)",
+                "dificuldade, ingredientes, preparo, imagem, episodio) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (desenho_id, titulo, f["descricao"].strip(),
                  max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
-                 f["ingredientes"].strip(), f["preparo"].strip(), imagem_url), buscar=False)
+                 f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
+                 f.get("episodio", "").strip() or None), buscar=False)
             row = consulta("SELECT id FROM receitas ORDER BY id DESC LIMIT 1", buscar=True)
             return redirect("/receita/%d" % row[0]["id"])
 
         rows = consulta(
             "INSERT INTO receitas (desenho_id, titulo, descricao, tempo_min, porcoes, "
-            "dificuldade, ingredientes, preparo, imagem) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+            "dificuldade, ingredientes, preparo, imagem, episodio) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
             (desenho_id, titulo, f["descricao"].strip(),
              max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
-             f["ingredientes"].strip(), f["preparo"].strip(), imagem_url), buscar=True)
+             f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
+             f.get("episodio", "").strip() or None), buscar=True)
         return redirect("/receita/%d" % rows[0]["id"])
     desenhos = consulta("SELECT * FROM desenhos ORDER BY nome", buscar=True)
     return render_template("nova.html", desenhos=desenhos, imagens_disponiveis=listar_imagens_disponiveis())
+
+
+@app.route("/api/desenhos", methods=["POST"])
+def api_criar_desenho():
+    """Cria (ou reaproveita) uma categoria de desenho; usado pelo botão "Adicionar"."""
+    dados = request.get_json(silent=True) or request.form
+    nome = (dados.get("nome") or "").strip()
+    if not nome:
+        return jsonify(erro="Informe o nome do desenho."), 400
+    desenho_id = obter_ou_criar_desenho(None, nome, "", dados.get("cor"))
+    linha = consulta("SELECT id, nome, emoji, cor FROM desenhos WHERE id = %s", (desenho_id,), buscar=True)
+    return jsonify(dict(linha[0])), 201
 
 
 @app.route("/receita/<int:rid>/editar", methods=["GET", "POST"])
@@ -495,7 +524,7 @@ def editar_receita(rid):
         desenho_id = obter_ou_criar_desenho(
             f.get("desenho_id"),
             f.get("novo_desenho"),
-            f.get("novo_emoji"),
+            "",
             f.get("nova_cor"),
         )
         if desenho_id is None:
@@ -516,19 +545,21 @@ def editar_receita(rid):
         if DB_BACKEND == "sqlite":
             consulta(
                 "UPDATE receitas SET desenho_id = ?, titulo = ?, descricao = ?, tempo_min = ?, "
-                "porcoes = ?, dificuldade = ?, ingredientes = ?, preparo = ?, imagem = ? WHERE id = ?",
+                "porcoes = ?, dificuldade = ?, ingredientes = ?, preparo = ?, imagem = ?, episodio = ? WHERE id = ?",
                 (desenho_id, titulo, f["descricao"].strip(),
                  max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
-                 f["ingredientes"].strip(), f["preparo"].strip(), imagem_url, rid),
+                 f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
+                 f.get("episodio", "").strip() or None, rid),
                 buscar=False,
             )
         else:
             consulta(
                 "UPDATE receitas SET desenho_id = %s, titulo = %s, descricao = %s, tempo_min = %s, "
-                "porcoes = %s, dificuldade = %s, ingredientes = %s, preparo = %s, imagem = %s WHERE id = %s",
+                "porcoes = %s, dificuldade = %s, ingredientes = %s, preparo = %s, imagem = %s, episodio = %s WHERE id = %s",
                 (desenho_id, titulo, f["descricao"].strip(),
                  max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
-                 f["ingredientes"].strip(), f["preparo"].strip(), imagem_url, rid),
+                 f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
+                 f.get("episodio", "").strip() or None, rid),
                 buscar=False,
             )
         return redirect("/receita/%d" % rid)

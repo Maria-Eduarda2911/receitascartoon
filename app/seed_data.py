@@ -2,10 +2,12 @@
 # nos desenhos. As imagens são prints dos episódios (veja CENAS no final).
 
 DESENHOS = [
-    ("Bob Esponja", "🧽", "#f2b705"),
-    ("Os Simpsons", "🍩", "#3aa0e8"),
-    ("Naruto", "🍜", "#ff7a00"),
-    ("Hora de Aventura", "🥓", "#2bb3c0"),
+    ("Bob Esponja", "", "#f2b705"),
+    ("Os Simpsons", "", "#3aa0e8"),
+    ("Naruto", "", "#ff7a00"),
+    ("Hora de Aventura", "", "#2bb3c0"),
+    ("Pica-Pau", "", "#E63946"),
+    ("Ratatouille", "", "#D94E34"),
 ]
 
 # (desenho, titulo, descricao, tempo_min, porcoes, dificuldade, ingredientes, preparo)
@@ -41,7 +43,7 @@ Finalize com molhos e muita batata palha."""),
 
     ("Os Simpsons", "Donut Rosa do Homer",
      "A rosquinha rosa com glacê que Homer segura com a expressão de quem já sabe que é a melhor coisa da cozinha.",
-     40, 8, "Média",
+     40, 8, "Médio",
      """2 xícaras de farinha de trigo
 1/2 xícara de açúcar
 1 colher (sopa) de fermento
@@ -59,7 +61,7 @@ Mergulhe os donuts frios na cobertura e finalize com granulado."""),
 
     ("Naruto", "Ramen Ichiraku Caseiro",
      "A tigela enorme de ramen com ovos, massa e legumes que aparece na cena clássica do Naruto.",
-     35, 2, "Média",
+     35, 2, "Médio",
      """200 g de macarrão para lámen
 1 litro de caldo de frango
 2 colheres (sopa) de shoyu
@@ -87,6 +89,49 @@ Frite o bacon por 2 minutos em frigideira antiaderente, sem deixar crocante.
 Despeje a massa por cima do bacon na própria frigideira.
 Vire quando surgirem bolhas e doure o outro lado.
 Sirva com mel."""),
+
+    ("Pica-Pau", "Torta Escocesa do Pica-Pau",
+     "A clássica e tentadora torta escocesa do episódio \"O Biruta Escocês\" (ou \"Cozinha Caótica\"), perfeita para deixar qualquer pica-pau hipnotizado pelo cheiro.",
+     60, 8, "Médio",
+     """2 xícaras de farinha de trigo
+150 g de manteiga gelada em cubos
+3 colheres de sopa de açúcar
+1 pitada de sal
+4 a 5 colheres de sopa de água gelada
+4 maçãs vermelhas descascadas e fatiadas
+1/2 xícara de açúcar mascavo
+1 colher de sopa de canela em pó
+1 colher de sopa de suco de limão
+1 colher de sopa de amido de milho
+1 gema de ovo para pincelar""",
+     """Misture a farinha, o açúcar, o sal e a manteiga gelada com a ponta dos dedos até formar uma farofa úmida.
+Adicione a água gelada aos poucos até a massa ficar homogênea, embrulhe em plástico filme e leve à geladeira por 20 minutos.
+Em uma tigela, misture as maçãs fatiadas com o açúcar mascavo, a canela, o suco de limão e o amido de milho.
+Divida a massa em duas partes, abra a primeira com um rolo e forre o fundo e as laterais de uma forma de torta.
+Despeje o recheio de maçãs temperadas sobre a massa na forma.
+Abra a segunda metade da massa, corte em tiras e faça um trançado por cima do recheio, fechando bem as bordas.
+Pincele a gema de ovo por cima da massa e asse em forno preaquecido a 180 °C por cerca de 35 a 40 minutos até dourar bem.
+Retire do forno e deixe esfriar na janela (cuidado com pica-paus famintos!) antes de servir."""),
+
+    ("Ratatouille", "Ratatouille do Remy",
+     "O prato camponês colorido que emocionou o temido crítico Anton Ego e trouxe memórias da infância direto para o salão do Gusteau's.",
+     75, 4, "Médio",
+     """1 berinjela média cortada em rodelas finas
+2 abobrinhas italianas cortadas em rodelas finas
+4 tomates maduros firmes cortados em rodelas finas
+1 pimentão vermelho assado e sem pele
+1 pimentão amarelo assado e sem pele
+1 lata de tomate pelado
+2 dentes de alho picados
+1/2 cebola picada
+3 colheres de sopa de azeite de oliva
+Folhas de tomilho fresco e manjericão a gosto
+Sal e pimenta-do-reino a gosto""",
+     """Refogue a cebola e o alho no azeite até dourarem, adicione os pimentões assados e o tomate pelado e deixe apurar por 10 minutos.
+Bata esse molho no liquidificador até ficar bem liso, tempere com sal, pimenta e manjericão e espalhe no fundo de uma assadeira redonda.
+Intercale as rodelas de berinjela, abobrinha e tomate em espiral por cima do molho até preencher toda a forma.
+Regue os legumes com um fio de azeite, salpique tomilho fresco, sal e pimenta-do-reino.
+Cubra com papel manteiga recortado no tamanho da forma e asse em forno preaquecido a 180 °C por 45 minutos até os legumes ficarem macios."""),
 ]
 
 
@@ -122,5 +167,15 @@ CENAS = {
         "episodio": "T4E16 “Burning Low”",
         "cena": "Jake faz panquecas de bacon e canta a música “Bacon Pancakes”.",
         "credito": "Cartoon Network (Warner Bros. Discovery)",
+    },
+    "Torta Escocesa do Pica-Pau": {
+        "episodio": "T1E7 “The Screwdriver” (O Biruta Escocês)",
+        "cena": "Pica-Pau é hipnotizado pelo aroma da torta escocesa.",
+        "credito": "Walter Lantz Productions / Universal",
+    },
+    "Ratatouille do Remy": {
+        "episodio": "Filme “Ratatouille” (2007)",
+        "cena": "Remy serve o ratatouille ao crítico gastronômico Anton Ego no restaurante Gusteau's.",
+        "credito": "Disney / Pixar",
     },
 }
