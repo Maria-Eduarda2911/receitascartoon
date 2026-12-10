@@ -44,12 +44,21 @@ A inicialização do banco (`garantir_banco_em_background`) roda de forma assín
    cd receitascartoon
    ```
 
-2. Inicie o cluster do Minikube com driver Podman:
+2. Para fazer o deploy automaticamente, com Podman, Minikube e `kubectl` instalados:
+   ```bash
+   ./run_container.sh
+   ```
+   O script inicia o cluster Minikube com driver Podman quando necessário, aplica os
+   manifestos e mantém o `port-forward` ativo em `http://localhost:8080`.
+
+   Como alternativa, siga os passos manuais abaixo.
+
+3. Inicie o cluster do Minikube com driver Podman:
    ```bash
    minikube start --driver=podman
    ```
 
-3. Construa a imagem a partir da raiz do projeto, salve em `.tar` e carregue no Minikube:
+4. Construa a imagem a partir da raiz do projeto, salve em `.tar` e carregue no Minikube:
    ```bash
    podman build -f app/Dockerfile -t receitas-toon:1.0 .
    podman save -o receitas-toon.tar localhost/receitas-toon:1.0
@@ -57,7 +66,7 @@ A inicialização do banco (`garantir_banco_em_background`) roda de forma assín
    rm receitas-toon.tar
    ```
 
-4. Aplique os manifestos do Kubernetes na ordem das dependências:
+5. Aplique os manifestos do Kubernetes na ordem das dependências:
    ```bash
    kubectl apply -f k8s/postgres-pvc.yaml
    kubectl apply -f k8s/secret.yaml
@@ -67,12 +76,12 @@ A inicialização do banco (`garantir_banco_em_background`) roda de forma assín
    kubectl apply -f k8s/ingress.yaml
    ```
 
-5. Acompanhe os pods até ficarem com status `Running` e `1/1` em `READY`:
+6. Acompanhe os pods até ficarem com status `Running` e `1/1` em `READY`:
    ```bash
    kubectl get pods -w
    ```
 
-6. Acesse a aplicação localmente via `port-forward` (ou pelo *Service* / *Ingress*):
+7. Acesse a aplicação localmente via `port-forward` (ou pelo *Service* / *Ingress*):
    ```bash
    kubectl port-forward svc/receitas-web 8080:80
    ```
