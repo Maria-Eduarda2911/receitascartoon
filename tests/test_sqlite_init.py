@@ -33,6 +33,49 @@ def test_sqlite_initialization_works():
     assert client.get('/receita/9999').status_code == 404
 
 
+def test_postgres_initialization_fetches_counts_from_cursor():
+    app_module = carregar_app()
+
+    class Cursor:
+        def __init__(self):
+            self.result = None
+            self.queries = []
+
+        def execute(self, query, params=None):
+            self.queries.append(query)
+            if query.startswith('SELECT COUNT(*)'):
+                self.result = (0,)
+
+        def fetchone(self):
+            return self.result
+
+    class Connection:
+        def __init__(self):
+            self.cursor_instance = Cursor()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def cursor(self):
+            return self.cursor_instance
+
+        def close(self):
+            pass
+
+    connection = Connection()
+    with patch.object(app_module, 'DB_BACKEND', 'postgres'), \
+         patch.object(app_module, '_DB_INITIALIZED', False), \
+         patch.object(app_module, 'conectar', return_value=connection), \
+         patch.object(app_module.time, 'sleep', side_effect=AssertionError('unexpected retry loop')):
+        app_module.iniciar_banco()
+        assert app_module._DB_INITIALIZED
+        assert connection.cursor_instance.queries.count('SELECT COUNT(*) FROM desenhos') == 1
+        assert connection.cursor_instance.queries.count('SELECT COUNT(*) FROM receitas') == 1
+
+
 def test_curtir_incrementa():
     app_module = carregar_app()
     client = app_module.app.test_client()

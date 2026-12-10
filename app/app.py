@@ -304,8 +304,10 @@ def iniciar_banco():
                         except sqlite3.OperationalError:
                             pass
 
-                    total_desenhos = cur.execute("SELECT COUNT(*) FROM desenhos").fetchone()[0]
-                    total_receitas = cur.execute("SELECT COUNT(*) FROM receitas").fetchone()[0]
+                    cur.execute("SELECT COUNT(*) FROM desenhos")
+                    total_desenhos = cur.fetchone()[0]
+                    cur.execute("SELECT COUNT(*) FROM receitas")
+                    total_receitas = cur.fetchone()[0]
                     if total_desenhos > 0 or total_receitas > 0:
                         _DB_INITIALIZED = True
                         return
