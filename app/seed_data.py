@@ -13,19 +13,44 @@ DESENHOS = [
 # (desenho, titulo, descricao, tempo_min, porcoes, dificuldade, ingredientes, preparo)
 RECEITAS = [
     ("Bob Esponja", "Hambúrguer de Siri",
-     "O hambúrguer gigante e exagerado que aparece em cenas do fundo do mar, com cara de desenho e muito sabor.",
+     "O lendário sanduíche secreto do Siri Cascudo que conquistou toda a Fenda do Biquíni, montado na ordem exata ensinada pelo Bob Esponja.",
      25, 2, "Fácil",
-     """2 pães de hambúrguer
-2 hambúrgueres de carne (120 g cada)
-2 fatias de queijo
-Alface, tomate e cebola fatiados
-Picles a gosto
-Ketchup e mostarda""",
-     """Grelhe os hambúrgueres por 4 minutos de cada lado.
-Coloque o queijo por cima no final para derreter.
-Toste levemente os pães na frigideira.
-Monte: pão, alface, hambúrguer com queijo, tomate, cebola, picles e molhos.
-Sirva ainda quentinho."""),
+     """2 pães de hambúrguer com gergelim
+2 hambúrgueres de carne ou siri temperados (150 g cada)
+2 fatias de queijo cheddar
+4 folhas frescas de alface americana
+4 rodelas de tomate maduro
+4 rodelas de cebola roxa
+6 fatias de picles de pepino
+2 colheres de sopa de ketchup
+2 colheres de sopa de mostarda amarela
+1 colher de chá de sal
+1/2 colher de chá de pimenta-do-reino""",
+     """Tempere os hambúrgueres com sal e pimenta-do-reino e grelhe em frigideira ou chapa quente por cerca de 4 minutos de cada lado.
+Nos últimos instantes na chapa, coloque uma fatia de queijo cheddar sobre cada hambúrguer e tampe por 1 minuto para derreter bem.
+Corte os pães ao meio e sele rapidamente a parte interna na frigideira até dourar levemente.
+Monte seguindo a ordem oficial do Bob Esponja: base do pão, hambúrguer com queijo derretido, alface, tomate, cebola, picles, ketchup e mostarda.
+Finalize fechando com a tampa do pão com gergelim e sirva imediatamente."""),
+
+    ("Os Simpsons", "Krusty Burger",
+     "O gigantesco e exagerado hambúrguer do Krusty Burger com queijo derretido, molho especial cremoso e pão com gergelim.",
+     25, 4, "Fácil",
+     """500 g de carne moída (cerca de 80% carne / 20% gordura)
+1 colher de chá de sal
+1/2 colher de chá de pimenta-do-reino
+4 fatias de queijo cheddar (ou queijo prato/americano)
+4 pães de hambúrguer com gergelim
+1/2 xícara de maionese
+2 colheres de sopa de ketchup
+1 colher de sopa de picles picadinho ou relish
+2 colheres de chá de mostarda amarela
+2 colheres de chá de água do picles
+Fatias de picles, alface e rodelas de tomate a gosto""",
+     """Molho: Misture a maionese, o ketchup, o picles picado, a mostarda e a água do picles em uma tigela e reserve na geladeira.
+Carne: Divida a carne em 4 porções sem apertar demais e tempere com sal e pimenta-do-reino.
+Chapa ou frigideira: Aqueça bem uma frigideira de ferro ou chapa em fogo médio-alto, coloque os discos de carne e achate levemente para formar uma crosta dourada.
+Queijo: Cozinhe por cerca de 3 minutos, vire, coloque uma fatia de queijo em cima de cada carne e finalize por mais 2 a 3 minutos até o queijo derreter.
+Pães e montagem: Toste levemente os pães na frigideira, passe o molho nos pães, coloque a carne com queijo, adicione alface, tomate e picles, e feche o lanche."""),
 
     ("Os Simpsons", "Cachorro-quente Krusty",
      "O cachorro-quente de TV que aparece em destaque no episódio, com molho e pães bem recheados.",
@@ -147,6 +172,11 @@ CENAS = {
         "episodio": "T1E1 “Help Wanted”",
         "cena": "Bob Esponja prepara os primeiros Hambúrgueres de Siri na chapa do Siri Cascudo.",
         "credito": "Nickelodeon (Paramount)",
+    },
+    "Krusty Burger": {
+        "episodio": "T17E3 “Milhouse of Sand and Fog”",
+        "cena": "Krusty apresenta o gigantesco hambúrguer do Krusty Burger.",
+        "credito": "20th Television (Disney)",
     },
     "Cachorro-quente Krusty": {
         "episodio": "T28 “Fatzcarraldo”",
