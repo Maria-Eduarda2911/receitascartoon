@@ -8,6 +8,9 @@ DESENHOS = [
     ("Hora de Aventura", "", "#2bb3c0"),
     ("Pica-Pau", "", "#E63946"),
     ("Ratatouille", "", "#D94E34"),
+    ("A Princesa e o Sapo", "", "#3A9D5D"),
+    ("Steven Universo", "", "#FF6B8B"),
+    ("Rugrats", "", "#43AA8B"),
 ]
 
 # (desenho, titulo, descricao, tempo_min, porcoes, dificuldade, ingredientes, preparo)
@@ -157,6 +160,59 @@ Bata esse molho no liquidificador até ficar bem liso, tempere com sal, pimenta 
 Intercale as rodelas de berinjela, abobrinha e tomate em espiral por cima do molho até preencher toda a forma.
 Regue os legumes com um fio de azeite, salpique tomilho fresco, sal e pimenta-do-reino.
 Cubra com papel manteiga recortado no tamanho da forma e asse em forno preaquecido a 180 °C por 45 minutos até os legumes ficarem macios."""),
+
+    ("A Princesa e o Sapo", "Beignets da Tiana",
+     "Os bolinhos fofinhos de Nova Orleans polvilhados com muito açúcar de confeiteiro e regados com mel que conquistam toda a cidade.",
+     90, 12, "Médio",
+     """2 e 1/2 xícaras de farinha de trigo
+1/2 xícara de leite morno
+1/4 de xícara de açúcar
+1 envelope de fermento biológico seco (10 g)
+1 ovo batido
+2 colheres de sopa de manteiga derretida
+1 pitada de sal
+Óleo vegetal para fritar
+1/2 xícara de açúcar de confeiteiro para polvilhar
+Mel a gosto para finalizar""",
+     """Dissolva o fermento e o açúcar no leite morno e deixe descansar por 5 minutos até espumar.
+Misture o ovo, a manteiga derretida e o sal e vá adicionando a farinha de trigo aos poucos até formar uma massa macia.
+Sove a massa por 5 minutos, coloque em uma tigela untada, cubra e deixe crescer por 1 hora até dobrar de volume.
+Abra a massa em uma superfície enfarinhada com cerca de 1 cm de espessura e corte em quadrados médios.
+Frite em óleo quente (180 °C) por cerca de 1 a 2 minutos de cada lado até inflarem e ficarem dourados.
+Escorra em papel absorvente, polvilhe bastante açúcar de confeiteiro por cima e sirva com um fio de mel."""),
+
+    ("Steven Universo", "Biscoitos Gatinho (Cookie Cat)",
+     "O sanduíche de sorvete em formato de gatinho com metade morango e metade baunilha que ativa os poderes do Steven.",
+     50, 6, "Fácil",
+     """1 xícara de farinha de trigo
+1/3 de xícara de cacau em pó
+1/2 xícara de açúcar
+100 g de manteiga sem sal em temperatura ambiente
+1 ovo
+1 colher de chá de essência de baunilha
+1 pitada de sal
+300 ml de sorvete de morango
+300 ml de sorvete de creme ou baunilha""",
+     """Bata a manteiga com o açúcar até formar um creme claro, junte o ovo e a baunilha e misture bem.
+Adicione a farinha de trigo, o cacau em pó e o sal, misturando até obter uma massa homogênea de biscoito de chocolate.
+Abra a massa com um rolo entre duas folhas de papel manteiga, corte 12 biscoitos em formato de cabeça de gato e leve para gelar por 15 minutos.
+Asse em forno preaquecido a 180 °C por 12 minutos e deixe esfriar completamente.
+Monte cada sanduíche colocando uma camada de sorvete de morango de um lado e sorvete de baunilha do outro entre dois biscoitos e leve ao congelador por 30 minutos antes de servir."""),
+
+    ("Rugrats", "Reptar Bar",
+     "A barra de chocolate favorita dos Rugrats que deixa a língua toda verde e vem no formato do dinossauro mais famoso da TV.",
+     45, 6, "Fácil",
+     """300 g de chocolate ao leite picado
+150 g de chocolate branco picado
+1/2 xícara de creme de leite
+1/2 xícara de marshmallows picados
+1/2 xícara de biscoito maisena triturado
+Corante alimentício em gel verde""",
+     """Derreta o chocolate ao leite em banho-maria ou no micro-ondas de 30 em 30 segundos até ficar liso.
+Pincele uma camada generosa do chocolate derretido em forminhas retangulares (ou de dinossauro) e leve à geladeira por 10 minutos para firmar.
+Aqueça o creme de leite, misture o chocolate branco picado até derreter e adicione algumas gotas de corante verde até atingir um verde vibrante.
+Incorpore os marshmallows e o biscoito triturado ao ganache verde e espere esfriar.
+Recheie as casquinhas de chocolate com o creme verde, cubra com o restante do chocolate ao leite derretido e leve à geladeira por 20 minutos antes de desenformar."""),
 ]
 
 
@@ -207,5 +263,20 @@ CENAS = {
         "episodio": "Filme “Ratatouille” (2007)",
         "cena": "Remy serve o ratatouille ao crítico gastronômico Anton Ego no restaurante Gusteau's.",
         "credito": "Disney / Pixar",
+    },
+    "Beignets da Tiana": {
+        "episodio": "Filme “A Princesa e o Sapo” (2009)",
+        "cena": "Tiana prepara os tradicionais beignets cobertos com açúcar de confeiteiro e mel.",
+        "credito": "Walt Disney Animation Studios (Disney)",
+    },
+    "Biscoitos Gatinho (Cookie Cat)": {
+        "episodio": "T1E1 “Gem Glow”",
+        "cena": "Steven comemora ao encontrar os últimos sanduíches de sorvete Cookie Cat.",
+        "credito": "Cartoon Network (Warner Bros. Discovery)",
+    },
+    "Reptar Bar": {
+        "episodio": "T2E11 “The Case of the Missing Rugrat”",
+        "cena": "As crianças procuram a famosa barra de chocolate do dinossauro Reptar.",
+        "credito": "Nickelodeon / Klasky Csupo (Paramount)",
     },
 }
