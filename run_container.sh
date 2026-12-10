@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
 WEB_PORT="${WEB_PORT:-8080}"
-IMAGE_NAME="localhost/receitas-toon:1.0"
+IMAGE_NAME="localhost/receitas-toon:1.1"
 MINIKUBE_PROFILE="${MINIKUBE_PROFILE:-minikube}"
 KUBECTL=(kubectl --context="$MINIKUBE_PROFILE")
 
