@@ -218,7 +218,7 @@ def obter_ou_criar_desenho(desenho_id=None, nome=None, emoji=None, cor=None):
     """Retorna o id do desenho selecionado ou cria um novo se houver nome."""
     nome = (nome or "").strip()
     if nome:
-        existente = consulta("SELECT id FROM desenhos WHERE nome = ?", (nome,), buscar=True)
+        existente = consulta("SELECT id FROM desenhos WHERE nome = %s", (nome,), buscar=True)
         if existente:
             return existente[0]["id"]
         default_emoji = (emoji or "🎨").strip() or "🎨"
@@ -235,7 +235,7 @@ def obter_ou_criar_desenho(desenho_id=None, nome=None, emoji=None, cor=None):
                 (nome, default_emoji, default_cor),
                 buscar=False,
             )
-        existente = consulta("SELECT id FROM desenhos WHERE nome = ?", (nome,), buscar=True)
+        existente = consulta("SELECT id FROM desenhos WHERE nome = %s", (nome,), buscar=True)
         if existente:
             return existente[0]["id"]
 
