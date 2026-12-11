@@ -180,13 +180,22 @@ def conectar():
     if psycopg2 is None:
         raise RuntimeError("psycopg2 não está instalado para conectar ao PostgreSQL.")
 
-    return psycopg2.connect(
-        host=os.getenv("DB_HOST", "postgres"),
-        dbname=os.getenv("DB_NAME", "receitas"),
-        user=os.getenv("DB_USER", "receitas"),
-        password=os.getenv("DB_PASSWORD", "receitas123"),
-        connect_timeout=3,
-    )
+    # Tenta algumas vezes: durante o failover do banco, o primário muda de pod
+    # e as primeiras conexões podem falhar por alguns segundos.
+    ultimo_erro = None
+    for tentativa in range(4):
+        try:
+            return psycopg2.connect(
+                host=os.getenv("DB_HOST", "postgres"),
+                dbname=os.getenv("DB_NAME", "receitas"),
+                user=os.getenv("DB_USER", "receitas"),
+                password=os.getenv("DB_PASSWORD", "receitas123"),
+                connect_timeout=2,
+            )
+        except psycopg2.OperationalError as erro:
+            ultimo_erro = erro
+            time.sleep(1)
+    raise ultimo_erro
 
 
 def adaptar_sql_sqlite(sql, params=None):
@@ -585,6 +594,12 @@ def api_receitas():
                      "r.dificuldade, r.curtidas FROM receitas r JOIN desenhos d "
                      "ON d.id = r.desenho_id ORDER BY r.id", buscar=True)
     return jsonify(dados)
+
+
+@app.route("/healthz")
+def healthz():
+    # Liveness: só diz que o processo está vivo. Não consulta o banco de propósito.
+    return "ok", 200
 
 
 @app.route("/health")
