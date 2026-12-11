@@ -1,0 +1,28 @@
+server {
+  listen 80;
+
+  location = /nginx-health {
+    access_log off;
+    return 200 "ok";
+  }
+
+  # Serve o arquivo estático se existir; senão pergunta ao backend
+  location /static/ {
+    root /usr/share/nginx/html;
+    try_files $uri @backend;
+    expires 1h;
+  }
+
+  location / {
+    try_files /nonexistent @backend;
+  }
+
+  location @backend {
+    proxy_pass ${BACKEND_URL};
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_connect_timeout 2s;
+    proxy_next_upstream error timeout http_502 http_503;
+    client_max_body_size 8m;
+  }
+}
