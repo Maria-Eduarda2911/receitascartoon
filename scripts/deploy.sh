@@ -12,6 +12,14 @@ cd "$ROOT"
 
 NAMESPACE="receitas"
 OPERATOR_NAMESPACE="cnpg-system"
+CONFIG="$ROOT/scripts/.receitascartoon.env"
+
+if [[ -r "$CONFIG" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$CONFIG"
+  set +a
+fi
 
 die() {
   echo "Erro: $*" >&2
@@ -20,7 +28,36 @@ die() {
 
 check_kubectl() {
   command -v kubectl >/dev/null 2>&1 || die "kubectl nao encontrado no PATH"
-  kubectl cluster-info >/dev/null 2>&1 || die "kubectl nao conseguiu acessar o cluster"
+
+  if [[ -z "${KUBECONFIG:-}" && -r "/etc/rancher/k3s/k3s.yaml" ]]; then
+    export KUBECONFIG="/etc/rancher/k3s/k3s.yaml"
+  fi
+
+  if [[ -z "${KUBECONFIG:-}" && -r "$HOME/.kube/config" ]]; then
+    export KUBECONFIG="$HOME/.kube/config"
+  fi
+
+  if [[ -z "${KUBECONFIG:-}" && -n "${K3S_NODE:-}" && -n "${K3S_NODE_USER:-}" ]]; then
+    mkdir -p "$HOME/.kube"
+    scp "$K3S_NODE_USER@$K3S_NODE:/etc/rancher/k3s/k3s.yaml" "$HOME/.kube/config" ||
+      die "nao foi possivel copiar o kubeconfig de $K3S_NODE"
+    chmod 600 "$HOME/.kube/config"
+    export KUBECONFIG="$HOME/.kube/config"
+  fi
+
+  if [[ -n "${API_VIP:-}" && -n "${KUBECONFIG:-}" && -r "$KUBECONFIG" ]]; then
+    sed -i "s|127\\.0\\.0\\.1|$API_VIP|g" "$KUBECONFIG"
+  fi
+
+  if ! kubectl config current-context >/dev/null 2>&1; then
+    die "nenhum contexto Kubernetes configurado. Copie o k3s.yaml do nó 1 para ~/.kube/config e ajuste 127.0.0.1 para o IP ou vIP da API"
+  fi
+
+  if ! kubectl cluster-info >/dev/null 2>&1; then
+    local server
+    server="$(kubectl config view --minify --output='jsonpath={..server}' 2>/dev/null || true)"
+    die "kubectl nao conseguiu acessar o cluster${server:+ em $server}. Confirme o servidor, a rede e o firewall da porta 6443"
+  fi
 }
 
 ensure_namespace() {

@@ -1,0 +1,22 @@
+services:
+  receitas-backend:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    environment:
+      USE_SQLITE: "1"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/healthz')\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  receitas-frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      receitas-backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"

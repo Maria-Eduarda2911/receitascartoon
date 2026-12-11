@@ -9,15 +9,56 @@ Set-Location $Root
 
 $Namespace = "receitas"
 $OperatorNamespace = "cnpg-system"
+$Config = Join-Path $PSScriptRoot ".receitascartoon.env"
+
+if (Test-Path $Config) {
+    Get-Content $Config | ForEach-Object {
+        if ($_ -match '^([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
+            [Environment]::SetEnvironmentVariable($Matches[1], ($Matches[2] -replace "^'|'$", ""), "Process")
+        }
+    }
+}
 
 function Test-Kubectl {
     if (-not (Get-Command kubectl -ErrorAction SilentlyContinue)) {
         throw "kubectl nao encontrado no PATH."
     }
 
+    $LocalK3sConfig = "/etc/rancher/k3s/k3s.yaml"
+    if (-not $env:KUBECONFIG -and (Test-Path $LocalK3sConfig)) {
+        $env:KUBECONFIG = $LocalK3sConfig
+    }
+
+    $UserKubeConfig = Join-Path $HOME ".kube/config"
+    if (-not $env:KUBECONFIG -and (Test-Path $UserKubeConfig)) {
+        $env:KUBECONFIG = $UserKubeConfig
+    }
+
+    if (-not $env:KUBECONFIG -and $env:K3S_NODE -and $env:K3S_NODE_USER) {
+        $KubeDir = Split-Path $UserKubeConfig -Parent
+        New-Item -ItemType Directory -Force -Path $KubeDir | Out-Null
+        scp "$($env:K3S_NODE_USER)@$($env:K3S_NODE):/etc/rancher/k3s/k3s.yaml" $UserKubeConfig
+        if ($LASTEXITCODE -ne 0) {
+            throw "Nao foi possivel copiar o kubeconfig de $($env:K3S_NODE)."
+        }
+        $env:KUBECONFIG = $UserKubeConfig
+    }
+
+    if ($env:KUBECONFIG -and $env:API_VIP -and (Test-Path $env:KUBECONFIG)) {
+        (Get-Content $env:KUBECONFIG -Raw).Replace("127.0.0.1", $env:API_VIP) |
+            Set-Content $env:KUBECONFIG
+    }
+
+    kubectl config current-context *> $null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Nenhum contexto Kubernetes configurado. Copie o k3s.yaml do nó 1 para ~/.kube/config e ajuste 127.0.0.1 para o IP ou vIP da API."
+    }
+
     kubectl cluster-info *> $null
     if ($LASTEXITCODE -ne 0) {
-        throw "kubectl nao conseguiu acessar o cluster."
+        $Server = kubectl config view --minify --output="jsonpath={..server}" 2>$null
+        $Endpoint = if ($Server) { " em $Server" } else { "" }
+        throw "kubectl nao conseguiu acessar o cluster$Endpoint. Confirme o servidor, a rede e o firewall da porta 6443."
     }
 }
 

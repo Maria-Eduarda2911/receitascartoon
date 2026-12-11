@@ -69,31 +69,30 @@ Sequência esperada ao desligar um nó: ~20 s depois ele fica `NotReady`; os pod
 ```bash
 git clone <url-do-repositorio> && cd receitascartoon
 scripts/configure.sh eth0 192.168.0.240 192.168.0.241 ghcr.io/SEU_USUARIO
-# só sobra o __TOKEN__: gere um e substitua nos dois arquivos de k3s/config-node*.yaml
-TOKEN=$(openssl rand -hex 24)
-sed -i "s|__TOKEN__|$TOKEN|" k3s/config-node*.yaml
+```
+
+Sem argumentos, o script reutiliza a configuração já salva. Na primeira execução, ele pergunta uma vez pelos parâmetros e gera o token automaticamente:
+
+```bash
+scripts/configure.sh
 ```
 
 ### 2. Montar o cluster k3s
 **Nó 1**
 ```bash
-sudo mkdir -p /etc/rancher/k3s /var/lib/rancher/k3s/server/manifests
-sudo cp k3s/config-node1.yaml /etc/rancher/k3s/config.yaml
-sudo cp k3s/kube-vip.yaml /var/lib/rancher/k3s/server/manifests/kube-vip.yaml
-curl -sfL https://get.k3s.io | sudo sh -s - server
-sudo k3s kubectl get nodes          # espere Ready
-ping -c2 192.168.0.240              # o API_VIP precisa responder
+scripts/install-node1.sh
+sudo k3s kubectl get nodes
+ping -c2 192.168.0.240
 ```
 **Nós 2 e 3** (depois que o `API_VIP` responder; ou troque o `server:` pelo IP do nó 1)
 ```bash
-sudo mkdir -p /etc/rancher/k3s
-sudo cp k3s/config-node2-3.yaml /etc/rancher/k3s/config.yaml
-curl -sfL https://get.k3s.io | sudo sh -s - server
+scripts/install-node2-3.sh
 ```
 **Máquina de administração** (usa o vIP da API, então funciona com um nó fora)
 ```bash
-scp usuario@<IP_NO1>:/etc/rancher/k3s/k3s.yaml ~/.kube/config
-sed -i 's|127.0.0.1|192.168.0.240|' ~/.kube/config
+export K3S_NODE=IP_DO_NO1
+export K3S_NODE_USER=usuario
+scripts/configure.sh eth0 192.168.0.240 192.168.0.241 ghcr.io/SEU_USUARIO
 kubectl get nodes -o wide           # 3 nós Ready, roles control-plane,etcd,master
 ```
 **CoreDNS em 3 réplicas** (o k3s sobe só 1; se o nó dele cair, nenhum pod resolve nomes):
@@ -204,6 +203,31 @@ ip -br a | grep <VIP>                              # em qual nó o vIP está ago
 
 ## Aplicação (resumo)
 Catálogo de 12 receitas de desenhos (Tiana, Siri, Garfield, Naruto, Simpsons, Pica-Pau, Pucca, Ratatouille, Scooby-Doo, Steven Universo…), com busca, filtro por desenho, curtidas, cadastro/edição/remoção, API em `/api/receitas`. O rodapé mostra o pod do backend que atendeu — útil para ver o balanceamento. Rodar localmente com SQLite: `USE_SQLITE=1 python -m pytest tests`.
+
+## Teste local rápido
+
+Para executar toda a aplicação no Kubernetes local:
+
+```bash
+./scripts/run-kubernetes.sh
+```
+
+O script usa Minikube, adapta o projeto para um único nó e expõe o frontend por NodePort.
+
+Para testar na máquina atual, sem VIP, k3s, Kubernetes ou três servidores:
+
+```bash
+./scripts/run-local.sh
+```
+
+Depois abra http://127.0.0.1:8080/
+
+Para acompanhar ou encerrar:
+
+```bash
+docker compose -f docker-compose.local.yml logs -f
+docker compose -f docker-compose.local.yml down
+```
 
 ## Estrutura
 ```text
