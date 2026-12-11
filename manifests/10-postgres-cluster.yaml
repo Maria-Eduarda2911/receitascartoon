@@ -1,0 +1,34 @@
+# PostgreSQL em alta disponibilidade com o operador CloudNativePG:
+# 1 primário + 2 réplicas (streaming replication), um por nó.
+# Services criados pelo operador:
+#   receitas-db-rw -> sempre aponta para o primário (a aplicação usa este)
+#   receitas-db-ro -> só réplicas | receitas-db-r -> todas as instâncias
+# Credenciais: o operador gera o Secret "receitas-db-app" (username/password).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: receitas-db
+  namespace: receitas
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:16
+  failoverDelay: 0              # promove uma réplica assim que o primário é dado como indisponível
+  bootstrap:
+    initdb:
+      database: receitas
+      owner: receitas
+  storage:
+    size: 2Gi                   # PVC local-path (um volume por instância, no nó dela)
+  # Nenhum commit é confirmado sem estar em pelo menos 1 das 2 réplicas:
+  # dado confirmado antes da falha não se perde. Com 1 nó fora, sobra 1 réplica
+  # para confirmar -> as gravações continuam.
+  postgresql:
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required
+  # Uma instância por nó, garantido por regra obrigatória
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required

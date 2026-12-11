@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: receitas-backend
+  namespace: receitas
+  labels: { app: receitas-backend }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: receitas-backend }
+  # Com 3 réplicas em 3 nós e anti-affinity obrigatória não há "surge": troca 1 por vez.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 0, maxUnavailable: 1 }
+  template:
+    metadata:
+      labels: { app: receitas-backend }
+    spec:
+      # Garantia da distribuição: no máximo 1 pod por nó (regra obrigatória)...
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: { app: receitas-backend }
+      # ...e espalhamento uniforme entre os nós.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: { app: receitas-backend }
+      containers:
+        - name: backend
+          image: __IMAGE_PREFIX__/receitas-backend:1.2
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          env:
+            - { name: DB_HOST, value: receitas-db-rw }
+            - { name: DB_NAME, value: receitas }
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: receitas-db-app, key: username } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: receitas-db-app, key: password } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1001
+            capabilities: { drop: ["ALL"] }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 5000 }
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: 5000 }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits:   { cpu: 500m, memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: receitas-backend
+  namespace: receitas
+spec:
+  selector: { app: receitas-backend }
+  ports:
+    - port: 5000
+      targetPort: 5000

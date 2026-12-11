@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: receitas-frontend
+  namespace: receitas
+  labels: { app: receitas-frontend }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: receitas-frontend }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 0, maxUnavailable: 1 }
+  template:
+    metadata:
+      labels: { app: receitas-frontend }
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: { app: receitas-frontend }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: { app: receitas-frontend }
+      containers:
+        - name: frontend
+          image: __IMAGE_PREFIX__/receitas-frontend:1.2
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /nginx-health, port: 8080 }
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /nginx-health, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits:   { cpu: 300m, memory: 128Mi }
+---
+# Único ponto de entrada do sistema: o vIP. O kube-vip anuncia o IP (ARP) a
+# partir de um dos 3 nós; se esse nó cair, outro assume.
+apiVersion: v1
+kind: Service
+metadata:
+  name: receitas-frontend
+  namespace: receitas
+  annotations:
+    kube-vip.io/loadbalancerIPs: "__APP_VIP__"
+spec:
+  type: LoadBalancer
+  selector: { app: receitas-frontend }
+  ports:
+    - port: 80
+      targetPort: 8080

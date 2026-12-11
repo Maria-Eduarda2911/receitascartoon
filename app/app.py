@@ -587,6 +587,12 @@ def api_receitas():
     return jsonify(dados)
 
 
+@app.route("/healthz")
+def healthz():
+    """Liveness/readiness sem tocar no banco: um failover do PostgreSQL não deve reiniciar os pods."""
+    return "ok", 200
+
+
 @app.route("/health")
 def health():
     garantir_banco_em_background()

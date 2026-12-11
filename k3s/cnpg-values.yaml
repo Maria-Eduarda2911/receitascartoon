@@ -1,0 +1,11 @@
+# Valores do Helm chart do operador CloudNativePG.
+# O operador é quem promove uma réplica quando o primário cai; por isso
+# ele próprio roda em 2 réplicas, em nós diferentes.
+replicaCount: 2
+affinity:
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - topologyKey: kubernetes.io/hostname
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: cloudnative-pg

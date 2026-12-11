@@ -1,0 +1,99 @@
+# kube-vip em modo ARP: um DaemonSet nos 3 nós; um deles "segura" cada vIP e,
+# se cair, outro assume (eleição por Lease).
+#   __API_VIP__ -> endereço da API do Kubernetes (6443)
+#   serviços LoadBalancer -> pedem o IP pela anotação kube-vip.io/loadbalancerIPs
+# Copiar para /var/lib/rancher/k3s/server/manifests/kube-vip.yaml no nó 1 (o k3s aplica sozinho).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-vip
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: system:kube-vip-role
+rules:
+  - apiGroups: [""]
+    resources: ["services/status"]
+    verbs: ["update"]
+  - apiGroups: [""]
+    resources: ["services", "endpoints"]
+    verbs: ["list", "get", "watch", "update"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["list", "get", "watch", "update", "patch"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["list", "get", "watch", "update", "create"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["list", "get", "watch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: system:kube-vip-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:kube-vip-role
+subjects:
+  - kind: ServiceAccount
+    name: kube-vip
+    namespace: kube-system
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: kube-vip-ds
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      name: kube-vip-ds
+  template:
+    metadata:
+      labels:
+        name: kube-vip-ds
+    spec:
+      serviceAccountName: kube-vip
+      hostNetwork: true
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: Exists
+      tolerations:
+        - effect: NoSchedule
+          operator: Exists
+        - effect: NoExecute
+          operator: Exists
+      containers:
+        - name: kube-vip
+          image: ghcr.io/kube-vip/kube-vip:v0.8.9
+          imagePullPolicy: IfNotPresent
+          args: ["manager"]
+          env:
+            - { name: vip_arp,            value: "true" }
+            - { name: vip_interface,      value: "__IFACE__" }   # ex.: eth0, enp0s3 (igual nos 3 nós)
+            - { name: vip_cidr,           value: "32" }
+            - { name: vip_leaderelection, value: "true" }
+            - { name: vip_leaseduration,  value: "5" }
+            - { name: vip_renewdeadline,  value: "3" }
+            - { name: vip_retryperiod,    value: "1" }
+            - { name: vip_nodename, valueFrom: { fieldRef: { fieldPath: spec.nodeName } } }
+            # vIP da API
+            - { name: cp_enable,          value: "true" }
+            - { name: cp_namespace,       value: "kube-system" }
+            - { name: vip_leasename,      value: "plndr-cp-lock" }
+            - { name: port,               value: "6443" }
+            - { name: address,            value: "__API_VIP__" }
+            # vIP dos Services type=LoadBalancer
+            - { name: svc_enable,         value: "true" }
+            - { name: svc_leasename,      value: "plndr-svcs-lock" }
+          securityContext:
+            capabilities:
+              add: ["NET_ADMIN", "NET_RAW"]
