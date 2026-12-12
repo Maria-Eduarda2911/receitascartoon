@@ -29,7 +29,7 @@ spec:
             matchLabels: { app: receitas-frontend }
       containers:
         - name: frontend
-          image: __IMAGE_PREFIX__/receitas-frontend:1.3
+          image: ghcr.io/fredsonarthur/receitas-frontend:1.3
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -54,7 +54,7 @@ metadata:
   name: receitas-frontend
   namespace: receitas
   annotations:
-    kube-vip.io/loadbalancerIPs: "__APP_VIP__"
+    kube-vip.io/loadbalancerIPs: "10.0.0.241"
 spec:
   type: LoadBalancer
   selector: { app: receitas-frontend }
