@@ -102,10 +102,10 @@ kubectl -n kube-system scale deploy coredns --replicas=3
 
 ### 3. Construir e publicar as imagens
 ```bash
-docker build -f app/Dockerfile      -t ghcr.io/SEU_USUARIO/receitas-backend:1.2  .
-docker build -f frontend/Dockerfile -t ghcr.io/SEU_USUARIO/receitas-frontend:1.2 .
-docker push ghcr.io/SEU_USUARIO/receitas-backend:1.2
-docker push ghcr.io/SEU_USUARIO/receitas-frontend:1.2   # deixe os pacotes públicos
+docker build -f app/Dockerfile      -t ghcr.io/SEU_USUARIO/receitas-backend:1.3  .
+docker build -f frontend/Dockerfile -t ghcr.io/SEU_USUARIO/receitas-frontend:1.3 .
+docker push ghcr.io/SEU_USUARIO/receitas-backend:1.3
+docker push ghcr.io/SEU_USUARIO/receitas-frontend:1.3   # deixe os pacotes públicos
 ```
 *Modo offline (sem registry)*: `docker save <imagem> | ssh no1 'sudo k3s ctr images import -'` para cada imagem e cada nó.
 
@@ -187,7 +187,7 @@ kubectl -n receitas get pods -o wide -w    #    o cluster se recompõe sozinho
 Aprovado quando: a instabilidade dura ≤ 60 s, nenhum dado se perde e há gravação com o nó desligado.
 
 ## Limitações conhecidas (leia antes de apresentar)
-- **Upload de imagem no formulário**: o arquivo fica no disco do pod do backend que recebeu o POST; os outros pods não o têm (a imagem só aparece quando a requisição cai nesse pod). As imagens do catálogo, que vão dentro da imagem Docker, não são afetadas. Para o teste de falha, cadastre receitas **sem** upload (ou guarde a imagem no banco/volume compartilhado).
+- **Upload de imagem no formulário**: as imagens enviadas são persistidas diretamente no PostgreSQL replicado (servidas via `/uploads/<id>`), permanecendo disponíveis mesmo após failover ou queda de um nó.
 - Durante o failover do banco (tipicamente algumas dezenas de segundos), páginas que consultam o banco devolvem erro 500, não 200; o objetivo é que isso volte a 200 em até 60 s.
 - `local-path` prende cada volume ao seu nó: uma instância do PostgreSQL só volta quando o nó dela volta (as outras 2 seguem atendendo).
 - Os manifestos foram escritos para estas versões: k3s atual (canal stable), kube-vip v0.8.9, CloudNativePG com `spec.postgresql.synchronous` (≥ 1.25), PostgreSQL 16.
