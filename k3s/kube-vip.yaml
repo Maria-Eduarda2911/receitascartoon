@@ -1,6 +1,6 @@
 # kube-vip em modo ARP: um DaemonSet nos 3 nós; um deles "segura" cada vIP e,
 # se cair, outro assume (eleição por Lease).
-#   10.0.0.240 -> endereço da API do Kubernetes (6443)
+#   __API_VIP__ -> endereço da API do Kubernetes (6443)
 #   serviços LoadBalancer -> pedem o IP pela anotação kube-vip.io/loadbalancerIPs
 # Copiar para /var/lib/rancher/k3s/server/manifests/kube-vip.yaml no nó 1 (o k3s aplica sozinho).
 apiVersion: v1
@@ -78,7 +78,7 @@ spec:
           args: ["manager"]
           env:
             - { name: vip_arp,            value: "true" }
-            - { name: vip_interface,      value: "wlp2s0" }   # ex.: eth0, enp0s3 (igual nos 3 nós)
+            - { name: vip_interface,      value: "__IFACE__" }   # ex.: eth0, enp0s3 (igual nos 3 nós)
             - { name: vip_cidr,           value: "32" }
             - { name: vip_leaderelection, value: "true" }
             - { name: vip_leaseduration,  value: "5" }
@@ -90,7 +90,7 @@ spec:
             - { name: cp_namespace,       value: "kube-system" }
             - { name: vip_leasename,      value: "plndr-cp-lock" }
             - { name: port,               value: "6443" }
-            - { name: address,            value: "10.0.0.240" }
+            - { name: address,            value: "__API_VIP__" }
             # vIP dos Services type=LoadBalancer
             - { name: svc_enable,         value: "true" }
             - { name: svc_leasename,      value: "plndr-svcs-lock" }

@@ -12,8 +12,8 @@ set +a
 grep -qE '__[A-Z_]+__' "$ROOT/k3s/config-node2-3.yaml" &&
   { echo "Erro: execute scripts/configure.sh novamente" >&2; exit 1; }
 
-sudo -A mkdir -p /etc/rancher/k3s
-sudo -A cp "$ROOT/k3s/config-node2-3.yaml" /etc/rancher/k3s/config.yaml
-curl -sfL https://get.k3s.io | sudo -A sh -s - server
+sudo mkdir -p /etc/rancher/k3s
+sudo cp "$ROOT/k3s/config-node2-3.yaml" /etc/rancher/k3s/config.yaml
+curl -sfL https://get.k3s.io | sudo sh -s - server
 
 echo "Instalacao enviada. Aguarde a entrada no cluster pelo VIP da API."

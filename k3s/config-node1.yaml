@@ -1,8 +1,8 @@
 # Copiar para /etc/rancher/k3s/config.yaml no NÓ 1, ANTES de instalar o k3s.
 cluster-init: true            # inicia o etcd embarcado
-token: "fdb97e6c19ae35358f7fbdcd65d148bc816764a59e30a8de"
+token: "__TOKEN__"
 tls-san:
-  - "10.0.0.240"             # vIP da API (kube-vip) no certificado
+  - "__API_VIP__"             # vIP da API (kube-vip) no certificado
 write-kubeconfig-mode: "0644"
 disable:
   - traefik                   # não usamos Ingress
