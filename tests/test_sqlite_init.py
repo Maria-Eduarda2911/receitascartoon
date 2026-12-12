@@ -118,19 +118,19 @@ def test_editar_receita_atualiza_dados():
     app_module = carregar_app()
     client = app_module.app.test_client()
     resp = client.post('/receita/1/editar', data={
-        'titulo': 'Hambúrguer de Siri',
+        'titulo': 'Bolinhos da Tiana',
         'desenho_id': '1',
         'novo_desenho': '',
-        'descricao': 'Versão atualizada do hambúrguer clássico',
+        'descricao': 'Versão atualizada dos bolinhos clássicos',
         'tempo_min': '35',
         'porcoes': '3',
         'dificuldade': 'Média',
-        'ingredientes': '2 pães\n2 hambúrgueres\nQueijo',
+        'ingredientes': '2 xícaras de farinha\nLeite\nAçúcar',
         'preparo': 'Prep 1\nPrep 2',
     }, follow_redirects=True)
     assert resp.status_code == 200
     row = app_module.consulta('SELECT descricao, tempo_min, porcoes, dificuldade FROM receitas WHERE id = ?', (1,), buscar=True)
-    assert row[0]['descricao'] == 'Versão atualizada do hambúrguer clássico'
+    assert row[0]['descricao'] == 'Versão atualizada dos bolinhos clássicos'
     assert row[0]['tempo_min'] == 35
     assert row[0]['porcoes'] == 3
 
@@ -165,21 +165,31 @@ def test_usa_print_do_episodio_quando_existe(tmp_path):
 def test_nova_receita_pode_usar_imagem_ja_cadastrada():
     app_module = carregar_app()
     client = app_module.app.test_client()
+    img_dir = os.path.join(APP_DIR, 'static', 'images')
+    os.makedirs(img_dir, exist_ok=True)
+    temp_img = os.path.join(img_dir, '_test-hamburguer-siri.png')
     titulo = 'Receita de Teste com Imagem'
-    resp = client.post('/nova', data={
-        'desenho_id': '1',
-        'titulo': titulo,
-        'descricao': 'Receita de teste',
-        'tempo_min': '25',
-        'porcoes': '2',
-        'dificuldade': 'Fácil',
-        'ingredientes': '1 ovo\n2 colheres de farinha',
-        'preparo': 'Misture tudo\nSirva',
-        'imagem': '/static/images/hamburguer-siri.png',
-    }, follow_redirects=True)
+    try:
+        with open(temp_img, 'wb') as f:
+            f.write(b'x')
+        resp = client.post('/nova', data={
+            'desenho_id': '1',
+            'titulo': titulo,
+            'descricao': 'Receita de teste',
+            'tempo_min': '25',
+            'porcoes': '2',
+            'dificuldade': 'Fácil',
+            'ingredientes': '1 ovo\n2 colheres de farinha',
+            'preparo': 'Misture tudo\nSirva',
+            'imagem': '/static/images/_test-hamburguer-siri.png',
+        }, follow_redirects=True)
+    finally:
+        if os.path.exists(temp_img):
+            os.remove(temp_img)
+
     assert resp.status_code == 200
     row = app_module.consulta('SELECT imagem FROM receitas WHERE titulo = ?', (titulo,), buscar=True)
-    assert row and row[0]['imagem'] == '/static/images/hamburguer-siri.png'
+    assert row and row[0]['imagem'] == '/static/images/_test-hamburguer-siri.png'
 
 
 def test_upload_imagem_salva_no_banco_e_serve_pela_rota():
@@ -221,7 +231,7 @@ def test_upload_imagem_salva_no_banco_e_serve_pela_rota():
 def test_usa_imagem_do_static_quando_o_arquivo_nao_seguititulo_exato(tmp_path):
     app_module = carregar_app()
     (tmp_path / 'hamburguer-siri.png').write_bytes(b'x')
-    with patch.object(app_module, 'STATIC_IMAGES_DIR', str(tmp_path)):
+    with patch.object(app_module, 'CENAS_DIR', str(tmp_path)), patch.object(app_module, 'STATIC_IMAGES_DIR', str(tmp_path)):
         url = app_module.imagem_receita('Hambúrguer de Siri')
     assert url == '/static/images/hamburguer-siri.png'
 

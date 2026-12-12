@@ -1,8 +1,8 @@
 # Copiar para /etc/rancher/k3s/config.yaml nos NÓS 2 e 3, ANTES de instalar o k3s.
-server: "https://__API_VIP__:6443"   # entra pelo vIP da API (ou pelo IP do nó 1)
-token: "__TOKEN__"
+server: "https://10.0.0.240:6443"   # entra pelo vIP da API (ou pelo IP do nó 1)
+token: "fdb97e6c19ae35358f7fbdcd65d148bc816764a59e30a8de"
 tls-san:
-  - "__API_VIP__"
+  - "10.0.0.240"
 write-kubeconfig-mode: "0644"
 disable:
   - traefik
