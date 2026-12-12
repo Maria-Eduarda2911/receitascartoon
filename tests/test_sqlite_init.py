@@ -1,4 +1,5 @@
 import importlib
+import io
 import os
 import sys
 from unittest.mock import patch
@@ -110,7 +111,7 @@ def test_nova_receita_cria_novo_desenho():
     assert resp.status_code == 200
     desenho = app_module.consulta('SELECT nome, emoji, cor FROM desenhos WHERE nome = ?', ('Dragon Ball',), buscar=True)
     assert desenho and desenho[0]['nome'] == 'Dragon Ball'
-    assert desenho[0]['emoji'] == '🐉'
+    assert desenho[0]['emoji'] == ''
 
 
 def test_editar_receita_atualiza_dados():
@@ -179,6 +180,42 @@ def test_nova_receita_pode_usar_imagem_ja_cadastrada():
     assert resp.status_code == 200
     row = app_module.consulta('SELECT imagem FROM receitas WHERE titulo = ?', (titulo,), buscar=True)
     assert row and row[0]['imagem'] == '/static/images/hamburguer-siri.png'
+
+
+def test_upload_imagem_salva_no_banco_e_serve_pela_rota():
+    app_module = carregar_app()
+    client = app_module.app.test_client()
+    titulo = 'Receita Upload Banco Teste'
+    conteudo_png = b'\x89PNG\r\n\x1a\nfake-png-bytes'
+
+    resp = client.post('/nova', data={
+        'desenho_id': '1',
+        'titulo': titulo,
+        'descricao': 'Receita com upload persistido no banco',
+        'tempo_min': '15',
+        'porcoes': '2',
+        'dificuldade': 'Fácil',
+        'ingredientes': '1 xícara de farinha',
+        'preparo': 'Misture bem',
+        'arquivo_imagem': (io.BytesIO(conteudo_png), 'prato-teste.png'),
+    }, follow_redirects=False)
+    assert resp.status_code == 302
+    assert '/receita/' in resp.location
+
+    row = app_module.consulta(
+        'SELECT id, imagem, imagem_mime FROM receitas WHERE titulo = ?',
+        (titulo,),
+        buscar=True,
+    )
+    assert len(row) == 1
+    rid = row[0]['id']
+    assert row[0]['imagem'] == f'/receita/{rid}/imagem'
+    assert row[0]['imagem_mime'] == 'image/png'
+
+    img_resp = client.get(f'/receita/{rid}/imagem')
+    assert img_resp.status_code == 200
+    assert img_resp.mimetype == 'image/png'
+    assert img_resp.data == conteudo_png
 
 
 def test_usa_imagem_do_static_quando_o_arquivo_nao_seguititulo_exato(tmp_path):

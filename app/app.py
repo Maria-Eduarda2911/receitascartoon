@@ -13,7 +13,7 @@ except ImportError:
     psycopg2 = None
     RealDictCursor = None
 
-from flask import Flask, request, redirect, jsonify, render_template, abort, send_from_directory
+from flask import Flask, request, redirect, jsonify, render_template, abort, send_from_directory, Response
 from werkzeug.utils import secure_filename
 
 from seed_data import DESENHOS, RECEITAS, CENAS
@@ -22,6 +22,15 @@ app = Flask(__name__)
 
 _DB_INIT_LOCK = threading.Lock()
 _DB_INITIALIZED = False
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
+EXTENSOES_UPLOAD_PERMITIDAS = {".jpg", ".jpeg", ".png", ".webp"}
+MIME_POR_EXTENSAO = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
 
 
 @app.route('/static')
@@ -73,12 +82,16 @@ def listar_imagens_disponiveis():
 
 
 def normalizar_imagem_url(imagem):
-    """Normaliza uma referência de imagem em /static/images para URL válida."""
+    """Normaliza uma referência de imagem interna para URL válida."""
     if not imagem:
         return None
     valor = imagem.strip().replace("\\", "/")
     if not valor:
         return None
+
+    # URL gerada pelo endpoint de imagem persistida na base de dados
+    if re.fullmatch(r"/receita/\d+/imagem", valor):
+        return valor
 
     if valor.startswith("/"):
         valor = valor.lstrip("/")
@@ -96,19 +109,38 @@ def normalizar_imagem_url(imagem):
     return None
 
 
-def salvar_imagem_upload(arquivo, titulo):
-    """Salva um arquivo de imagem enviado pelo formulário na pasta estática."""
+def extrair_imagem_upload(arquivo):
+    """Lê e valida um ficheiro de imagem enviado pelo formulário para guardar na base de dados.
+    Retorna (dados_bytes, mime_type, erro_msg)."""
     if not arquivo or not getattr(arquivo, "filename", None):
-        return None
+        return None, None, None
 
     nome_original = secure_filename(arquivo.filename)
     if not nome_original:
-        return None
+        return None, None, "Nome de ficheiro de imagem inválido."
 
     ext = os.path.splitext(nome_original)[1].lower()
-    if ext not in {"." + e for e in EXTENSOES_IMAGEM}:
+    if ext not in EXTENSOES_UPLOAD_PERMITIDAS:
+        return None, None, "Formato de imagem não suportado. Use JPG, PNG ou WebP."
+
+    dados = arquivo.read()
+    if not dados:
+        return None, None, "O ficheiro de imagem enviado está vazio."
+
+    if len(dados) > MAX_UPLOAD_BYTES:
+        return None, None, "A imagem excede o limite máximo de 5 MB."
+
+    mime_type = MIME_POR_EXTENSAO.get(ext) or (arquivo.mimetype if getattr(arquivo, "mimetype", "").startswith("image/") else "image/jpeg")
+    return dados, mime_type, None
+
+
+def salvar_imagem_upload(arquivo, titulo):
+    """Compatibilidade retroativa: guarda um ficheiro de imagem na pasta estática se necessário."""
+    dados, _mime, erro = extrair_imagem_upload(arquivo)
+    if erro or not dados:
         return None
 
+    ext = os.path.splitext(secure_filename(arquivo.filename))[1].lower()
     os.makedirs(UPLOAD_IMAGES_DIR, exist_ok=True)
     nome_final = "%s%s" % (slugify(titulo), ext)
     caminho = os.path.join(UPLOAD_IMAGES_DIR, nome_final)
@@ -120,7 +152,8 @@ def salvar_imagem_upload(arquivo, titulo):
         nome_final = "%s-%d%s" % (base, contador, ext2)
         caminho = os.path.join(UPLOAD_IMAGES_DIR, nome_final)
 
-    arquivo.save(caminho)
+    with open(caminho, "wb") as fp:
+        fp.write(dados)
     return "/static/images/manual/%s" % nome_final
 
 
@@ -162,7 +195,10 @@ def imagem_receita(titulo, imagem=None):
 
 def com_cena(r):
     """Anexa à receita a imagem da cena (ou None) e os dados do episódio."""
-    r["imagem"] = r.get("imagem") or imagem_receita(r["titulo"])
+    if r.get("imagem_dados"):
+        r["imagem"] = "/receita/%d/imagem" % r["id"]
+    else:
+        r["imagem"] = normalizar_imagem_url(r.get("imagem")) or imagem_receita(r["titulo"])
     cena = dict(CENAS_POR_SLUG.get(slugify(r["titulo"])) or {})
     episodio = (r.get("episodio") or "").strip()
     if episodio:  # o episódio digitado no formulário vence o do seed_data
@@ -197,6 +233,18 @@ def adaptar_sql_sqlite(sql, params=None):
     return query, tuple(params)
 
 
+def _preparar_parametros_postgres(params):
+    if params is None or psycopg2 is None:
+        return params
+    convertidos = []
+    for p in params:
+        if isinstance(p, (bytes, bytearray, memoryview)):
+            convertidos.append(psycopg2.Binary(bytes(p)))
+        else:
+            convertidos.append(p)
+    return tuple(convertidos)
+
+
 def consulta(sql, params=None, buscar=False):
     con = conectar()
     try:
@@ -209,9 +257,10 @@ def consulta(sql, params=None, buscar=False):
                     return [dict(row) for row in cur.fetchall()]
                 return None
 
+        pg_params = _preparar_parametros_postgres(params)
         with con:
             with con.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
+                cur.execute(sql, pg_params)
                 if buscar:
                     return cur.fetchall()
     finally:
@@ -279,6 +328,8 @@ def iniciar_banco():
                                         ingredientes TEXT NOT NULL,
                                         preparo TEXT NOT NULL,
                                         imagem TEXT,
+                                        imagem_dados BYTEA,
+                                        imagem_mime TEXT,
                                         episodio TEXT,
                                         curtidas INT NOT NULL DEFAULT 0)""")
                     else:
@@ -298,17 +349,21 @@ def iniciar_banco():
                                         ingredientes TEXT NOT NULL,
                                         preparo TEXT NOT NULL,
                                         imagem TEXT,
+                                        imagem_dados BLOB,
+                                        imagem_mime TEXT,
                                         episodio TEXT,
                                         curtidas INTEGER NOT NULL DEFAULT 0,
                                         FOREIGN KEY(desenho_id) REFERENCES desenhos(id))""")
 
                     if DB_BACKEND == "postgres":
                         cur.execute("ALTER TABLE receitas ADD COLUMN IF NOT EXISTS imagem TEXT")
+                        cur.execute("ALTER TABLE receitas ADD COLUMN IF NOT EXISTS imagem_dados BYTEA")
+                        cur.execute("ALTER TABLE receitas ADD COLUMN IF NOT EXISTS imagem_mime TEXT")
                         cur.execute("ALTER TABLE receitas ADD COLUMN IF NOT EXISTS episodio TEXT")
                     else:
-                        for coluna in ("imagem", "episodio"):
+                        for coluna, tipo in (("imagem", "TEXT"), ("imagem_dados", "BLOB"), ("imagem_mime", "TEXT"), ("episodio", "TEXT")):
                             try:
-                                cur.execute("ALTER TABLE receitas ADD COLUMN %s TEXT" % coluna)
+                                cur.execute("ALTER TABLE receitas ADD COLUMN %s %s" % (coluna, tipo))
                             except sqlite3.OperationalError:
                                 pass
 
@@ -381,7 +436,10 @@ def globais():
 def index():
     q = request.args.get("q", "").strip()
     d = request.args.get("desenho", "")
-    sql = ("SELECT r.*, d.nome AS desenho, d.emoji, d.cor FROM receitas r "
+    sql = ("SELECT r.id, r.desenho_id, r.titulo, r.descricao, r.tempo_min, r.porcoes, "
+           "r.dificuldade, r.ingredientes, r.preparo, r.imagem, r.episodio, r.curtidas, "
+           "(r.imagem_dados IS NOT NULL) AS tem_imagem_db, "
+           "d.nome AS desenho, d.emoji, d.cor FROM receitas r "
            "JOIN desenhos d ON d.id = r.desenho_id WHERE 1=1")
     params = []
     if q:
@@ -396,22 +454,48 @@ def index():
     sql += " ORDER BY d.nome, r.titulo"
     receitas = consulta(sql, tuple(params), buscar=True)
     for r in receitas:
+        if r.get("tem_imagem_db"):
+            r["imagem_dados"] = True
         com_cena(r)
     desenhos = consulta("SELECT * FROM desenhos ORDER BY nome", buscar=True)
     return render_template("index.html", receitas=receitas, desenhos=desenhos, q=q, d=d)
 
 
+@app.route("/receita/<int:rid>/imagem")
+def receita_imagem(rid):
+    rows = consulta(
+        "SELECT imagem_dados, imagem_mime FROM receitas WHERE id = %s",
+        (rid,),
+        buscar=True,
+    )
+    if not rows or not rows[0].get("imagem_dados"):
+        abort(404)
+    dados = rows[0]["imagem_dados"]
+    if isinstance(dados, memoryview):
+        dados = bytes(dados)
+    mime = rows[0].get("imagem_mime") or "image/jpeg"
+    resp = Response(dados, mimetype=mime)
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
 @app.route("/receita/<int:rid>")
 def receita(rid):
     rows = consulta(
-        "SELECT r.*, d.nome AS desenho, d.emoji, d.cor FROM receitas r "
+        "SELECT r.id, r.desenho_id, r.titulo, r.descricao, r.tempo_min, r.porcoes, "
+        "r.dificuldade, r.ingredientes, r.preparo, r.imagem, r.episodio, r.curtidas, "
+        "(r.imagem_dados IS NOT NULL) AS tem_imagem_db, "
+        "d.nome AS desenho, d.emoji, d.cor FROM receitas r "
         "JOIN desenhos d ON d.id = r.desenho_id WHERE r.id = %s",
         (rid,),
         buscar=True,
     )
     if not rows:
         abort(404)
-    r = com_cena(rows[0])
+    row = dict(rows[0])
+    if row.get("tem_imagem_db"):
+        row["imagem_dados"] = True
+    r = com_cena(row)
     return render_template("receita.html", r=r,
                            ingredientes=r["ingredientes"].splitlines(),
                            passos=r["preparo"].splitlines())
@@ -467,29 +551,52 @@ def nova():
                 erro="Selecione um desenho existente ou crie um novo.",
             )
 
-        imagem_url = salvar_imagem_upload(request.files.get("arquivo_imagem"), titulo)
-        if not imagem_url:
+        imagem_bytes, imagem_mime, erro_upload = extrair_imagem_upload(request.files.get("arquivo_imagem"))
+        if erro_upload:
+            desenhos = consulta("SELECT * FROM desenhos ORDER BY nome", buscar=True)
+            return render_template(
+                "nova.html",
+                desenhos=desenhos,
+                imagens_disponiveis=listar_imagens_disponiveis(),
+                erro=erro_upload,
+            )
+
+        if imagem_bytes:
+            imagem_url = None  # será definido como /receita/<id>/imagem após inserir
+        else:
             imagem_url = normalizar_imagem_url(f.get("imagem")) or imagem_receita(titulo)
 
         if DB_BACKEND == "sqlite":
             consulta(
                 "INSERT INTO receitas (desenho_id, titulo, descricao, tempo_min, porcoes, "
-                "dificuldade, ingredientes, preparo, imagem, episodio) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                "dificuldade, ingredientes, preparo, imagem, imagem_dados, imagem_mime, episodio) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 (desenho_id, titulo, f["descricao"].strip(),
                  max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
                  f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
+                 sqlite3.Binary(imagem_bytes) if imagem_bytes else None, imagem_mime,
                  f.get("episodio", "").strip() or None), buscar=False)
             row = consulta("SELECT id FROM receitas ORDER BY id DESC LIMIT 1", buscar=True)
-            return redirect("/receita/%d" % row[0]["id"])
+            novo_id = row[0]["id"]
+            if imagem_bytes:
+                url_db = "/receita/%d/imagem" % novo_id
+                consulta("UPDATE receitas SET imagem = ? WHERE id = ?", (url_db, novo_id), buscar=False)
+            return redirect("/receita/%d" % novo_id)
 
         rows = consulta(
             "INSERT INTO receitas (desenho_id, titulo, descricao, tempo_min, porcoes, "
-            "dificuldade, ingredientes, preparo, imagem, episodio) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+            "dificuldade, ingredientes, preparo, imagem, imagem_dados, imagem_mime, episodio) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
             (desenho_id, titulo, f["descricao"].strip(),
              max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
              f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
+             imagem_bytes, imagem_mime,
              f.get("episodio", "").strip() or None), buscar=True)
-        return redirect("/receita/%d" % rows[0]["id"])
+        novo_id = rows[0]["id"]
+        if imagem_bytes:
+            url_db = "/receita/%d/imagem" % novo_id
+            consulta("UPDATE receitas SET imagem = %s WHERE id = %s", (url_db, novo_id), buscar=False)
+        return redirect("/receita/%d" % novo_id)
     desenhos = consulta("SELECT * FROM desenhos ORDER BY nome", buscar=True)
     return render_template("nova.html", desenhos=desenhos, imagens_disponiveis=listar_imagens_disponiveis())
 
@@ -509,14 +616,17 @@ def api_criar_desenho():
 @app.route("/receita/<int:rid>/editar", methods=["GET", "POST"])
 def editar_receita(rid):
     rows = consulta(
-        "SELECT r.*, d.nome AS desenho, d.emoji, d.cor FROM receitas r "
+        "SELECT r.id, r.desenho_id, r.titulo, r.descricao, r.tempo_min, r.porcoes, "
+        "r.dificuldade, r.ingredientes, r.preparo, r.imagem, r.imagem_mime, r.episodio, r.curtidas, "
+        "(r.imagem_dados IS NOT NULL) AS tem_imagem_db, "
+        "d.nome AS desenho, d.emoji, d.cor FROM receitas r "
         "JOIN desenhos d ON d.id = r.desenho_id WHERE r.id = %s",
         (rid,),
         buscar=True,
     )
     if not rows:
         abort(404)
-    receita = rows[0]
+    receita = dict(rows[0])
 
     if request.method == "POST":
         f = request.form
@@ -538,30 +648,66 @@ def editar_receita(rid):
                 erro="Selecione um desenho existente ou crie um novo.",
             )
 
-        imagem_url = salvar_imagem_upload(request.files.get("arquivo_imagem"), titulo)
-        if not imagem_url:
-            imagem_url = normalizar_imagem_url(f.get("imagem")) or imagem_receita(titulo, receita.get("imagem"))
+        imagem_bytes, imagem_mime, erro_upload = extrair_imagem_upload(request.files.get("arquivo_imagem"))
+        if erro_upload:
+            desenhos = consulta("SELECT * FROM desenhos ORDER BY nome", buscar=True)
+            return render_template(
+                "nova.html",
+                desenhos=desenhos,
+                imagens_disponiveis=listar_imagens_disponiveis(),
+                receita=receita,
+                editando=True,
+                erro=erro_upload,
+            )
 
-        if DB_BACKEND == "sqlite":
-            consulta(
-                "UPDATE receitas SET desenho_id = ?, titulo = ?, descricao = ?, tempo_min = ?, "
-                "porcoes = ?, dificuldade = ?, ingredientes = ?, preparo = ?, imagem = ?, episodio = ? WHERE id = ?",
-                (desenho_id, titulo, f["descricao"].strip(),
-                 max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
-                 f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
-                 f.get("episodio", "").strip() or None, rid),
-                buscar=False,
-            )
+        if imagem_bytes:
+            imagem_url = "/receita/%d/imagem" % rid
+            if DB_BACKEND == "sqlite":
+                consulta(
+                    "UPDATE receitas SET desenho_id = ?, titulo = ?, descricao = ?, tempo_min = ?, "
+                    "porcoes = ?, dificuldade = ?, ingredientes = ?, preparo = ?, imagem = ?, "
+                    "imagem_dados = ?, imagem_mime = ?, episodio = ? WHERE id = ?",
+                    (desenho_id, titulo, f["descricao"].strip(),
+                     max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
+                     f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
+                     sqlite3.Binary(imagem_bytes), imagem_mime,
+                     f.get("episodio", "").strip() or None, rid),
+                    buscar=False,
+                )
+            else:
+                consulta(
+                    "UPDATE receitas SET desenho_id = %s, titulo = %s, descricao = %s, tempo_min = %s, "
+                    "porcoes = %s, dificuldade = %s, ingredientes = %s, preparo = %s, imagem = %s, "
+                    "imagem_dados = %s, imagem_mime = %s, episodio = %s WHERE id = %s",
+                    (desenho_id, titulo, f["descricao"].strip(),
+                     max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
+                     f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
+                     imagem_bytes, imagem_mime,
+                     f.get("episodio", "").strip() or None, rid),
+                    buscar=False,
+                )
         else:
-            consulta(
-                "UPDATE receitas SET desenho_id = %s, titulo = %s, descricao = %s, tempo_min = %s, "
-                "porcoes = %s, dificuldade = %s, ingredientes = %s, preparo = %s, imagem = %s, episodio = %s WHERE id = %s",
-                (desenho_id, titulo, f["descricao"].strip(),
-                 max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
-                 f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
-                 f.get("episodio", "").strip() or None, rid),
-                buscar=False,
-            )
+            imagem_url = normalizar_imagem_url(f.get("imagem")) or imagem_receita(titulo, receita.get("imagem"))
+            if DB_BACKEND == "sqlite":
+                consulta(
+                    "UPDATE receitas SET desenho_id = ?, titulo = ?, descricao = ?, tempo_min = ?, "
+                    "porcoes = ?, dificuldade = ?, ingredientes = ?, preparo = ?, imagem = ?, episodio = ? WHERE id = ?",
+                    (desenho_id, titulo, f["descricao"].strip(),
+                     max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
+                     f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
+                     f.get("episodio", "").strip() or None, rid),
+                    buscar=False,
+                )
+            else:
+                consulta(
+                    "UPDATE receitas SET desenho_id = %s, titulo = %s, descricao = %s, tempo_min = %s, "
+                    "porcoes = %s, dificuldade = %s, ingredientes = %s, preparo = %s, imagem = %s, episodio = %s WHERE id = %s",
+                    (desenho_id, titulo, f["descricao"].strip(),
+                     max(1, int(f["tempo_min"])), max(1, int(f["porcoes"])), f["dificuldade"],
+                     f["ingredientes"].strip(), f["preparo"].strip(), imagem_url,
+                     f.get("episodio", "").strip() or None, rid),
+                    buscar=False,
+                )
         return redirect("/receita/%d" % rid)
 
     desenhos = consulta("SELECT * FROM desenhos ORDER BY nome", buscar=True)

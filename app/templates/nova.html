@@ -3,7 +3,7 @@
 {% block conteudo %}
 <section class="intro">
   <h1>{{ 'Editar receita' if editando else 'Nova receita' }}</h1>
-  <p>Cadastre um prato que aparece em um desenho. Ele entra no catálogo assim que você salvar.</p>
+  <p>Cadastre um prato que aparece num desenho. Ele entra no catálogo assim que o guardar.</p>
 </section>
 
 <form class="folha" method="post" action="{% if editando %}/receita/{{ receita.id }}/editar{% else %}/nova{% endif %}" enctype="multipart/form-data">
@@ -62,7 +62,7 @@
     <div class="cheio">
       <label for="arquivo_imagem">Enviar nova imagem</label>
       <input id="arquivo_imagem" type="file" name="arquivo_imagem" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
-      <small class="dica">Envie uma imagem em JPG, PNG ou WebP.{% if receita and receita.imagem %} Se não enviar outra, a imagem atual é mantida.{% endif %}</small>
+      <small class="dica">Envie uma imagem em JPG, PNG ou WebP (máx. 5 MB), guardada na base de dados para todas as réplicas.{% if receita and receita.imagem %} Se não enviar outra, a imagem atual é mantida.{% endif %}</small>
     </div>
     <div class="cheio">
       <label for="ingredientes">Ingredientes <span class="dica">um por linha</span></label>
@@ -74,7 +74,7 @@
     </div>
   </div>
   <div class="acoes">
-    <button class="btn" type="submit">{{ 'Salvar alterações' if editando else 'Salvar receita' }}</button>
+    <button class="btn" type="submit">{{ 'Guardar alterações' if editando else 'Guardar receita' }}</button>
     <a class="btn btn-sec" href="{% if editando %}/receita/{{ receita.id }}{% else %}/{% endif %}">Cancelar</a>
   </div>
 </form>
@@ -137,4 +137,3 @@
   });
 })();
 </script>
-{% endblock %}
